@@ -19,7 +19,7 @@ require (
 	github.com/DefangLabs/defang/src v0.0.0-20261027003503-1cc7519e3ad7
 	github.com/aws/aws-sdk-go-v2 v1.48.0
 	github.com/aws/aws-sdk-go-v2/config v1.33.19
-	github.com/aws/aws-sdk-go-v2/service/codebuild v1.78.8
+	github.com/aws/aws-sdk-go-v2/service/codebuild v1.79.0
 	github.com/aws/aws-sdk-go-v2/service/ecr v1.67.6
 	github.com/aws/aws-sdk-go-v2/service/ecs v1.106.0
 	github.com/aws/smithy-go v1.28.9
@@ -44,7 +44,7 @@ require (
 	github.com/pulumi/pulumi-azure-native-sdk/redisenterprise/v3 v3.32.0
 	github.com/pulumi/pulumi-azure-native-sdk/resources/v3 v3.32.0
 	github.com/pulumi/pulumi-azure-native-sdk/v3 v3.32.0
-	github.com/pulumi/pulumi-gcp/sdk/v9 v9.37.2
+	github.com/pulumi/pulumi-gcp/sdk/v9 v9.37.5
 	github.com/pulumi/pulumi-go-provider v1.8.0
 	github.com/pulumi/pulumi-random/sdk/v4 v4.21.6
 	github.com/pulumi/pulumi/pkg/v3 v3.277.0
@@ -56,7 +56,7 @@ require (
 	gopkg.in/yaml.v3 v3.0.1
 )
 
-require github.com/aws/aws-sdk-go-v2/service/bedrock v1.74.7
+require github.com/aws/aws-sdk-go-v2/service/bedrock v1.75.0
 
 require github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/resources/armresources/v2 v2.1.0
 
