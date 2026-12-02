@@ -28,8 +28,14 @@ func TestResolveNatGatewayStrategy(t *testing.T) {
 		{"auto, public only", "Auto", compose.Services{"a": publicSvc}, awsxec2.NatGatewayStrategyNone, false},
 		{"auto, managed only", "Auto", compose.Services{"a": managedSvc}, awsxec2.NatGatewayStrategyNone, false},
 		{"auto, object store only", "Auto", compose.Services{"a": objectStoreSvc}, awsxec2.NatGatewayStrategyNone, false},
-		{"auto, public with sidecar", "Auto", compose.Services{"a": publicSvc, "s": sidecarSvc}, awsxec2.NatGatewayStrategyNone, false},
-		{"auto, private needs egress", "Auto", compose.Services{"a": publicSvc, "b": privateSvc}, awsxec2.NatGatewayStrategySingle, false},
+		{
+			"auto, public with sidecar", "Auto",
+			compose.Services{"a": publicSvc, "s": sidecarSvc}, awsxec2.NatGatewayStrategyNone, false,
+		},
+		{
+			"auto, private needs egress", "Auto",
+			compose.Services{"a": publicSvc, "b": privateSvc}, awsxec2.NatGatewayStrategySingle, false,
+		},
 		{"explicit none wins", "None", compose.Services{"b": privateSvc}, awsxec2.NatGatewayStrategyNone, false},
 		{"explicit single", "Single", nil, awsxec2.NatGatewayStrategySingle, false},
 		{"explicit one per az", "OnePerAz", nil, awsxec2.NatGatewayStrategyOnePerAz, false},

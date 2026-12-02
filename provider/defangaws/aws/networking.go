@@ -15,6 +15,8 @@ import (
 
 var errMissingPublicSubnets = errors.New("aws.publicSubnetIDs is required when adopting an existing VPC via aws.vpcID")
 
+var errInvalidNatStrategy = errors.New("invalid recipe nat-gateway-strategy")
+
 type NetworkingResult struct {
 	VpcID            pulumi.StringOutput
 	PublicSubnetIDs  pulumi.StringArrayOutput
@@ -159,7 +161,7 @@ func resolveNatGatewayStrategy(
 		string(awsxec2.NatGatewayStrategyOnePerAz):
 		return awsxec2.NatGatewayStrategy(value), nil
 	}
-	return "", fmt.Errorf("invalid recipe nat-gateway-strategy %q: want Auto, None, Single or OnePerAz", value)
+	return "", fmt.Errorf("%w %q: want Auto, None, Single or OnePerAz", errInvalidNatStrategy, value)
 }
 
 // adoptVpc uses the caller-provided VPC and subnets instead of creating a VPC.
