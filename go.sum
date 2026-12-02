@@ -94,8 +94,8 @@ github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.12 h1:uvX2yaL+aMjkmnrLPPlR/zwjoKF
 github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.12/go.mod h1:dicT+2eNhHHqGkxHO7LoXw3QghIUGuzgdmFqaSTopgI=
 github.com/aws/aws-sdk-go-v2/service/bedrock v1.75.0 h1:VjHHE9sFqJ0ZMwYR7XKbid4ZF5DkpJ8UKHeRvz1brQ8=
 github.com/aws/aws-sdk-go-v2/service/bedrock v1.75.0/go.mod h1:dk+o2rBMzsdvjFUFXyqWVSqR+B/PNSiT4rCJjprU9D8=
-github.com/aws/aws-sdk-go-v2/service/codebuild v1.78.8 h1:EWRJFLmllWEsNAh/HLeMbEFGqZn4my+uVKkMy1VkBAU=
-github.com/aws/aws-sdk-go-v2/service/codebuild v1.78.8/go.mod h1:fWetWaG0uZ1/MCuu8NEe5ExL+KmUXa15qvfNd7QZXt4=
+github.com/aws/aws-sdk-go-v2/service/codebuild v1.79.0 h1:w5/h6ETIOHLJ+diFkNTmF3VP/BL66KVOjXNdZAJ2s6A=
+github.com/aws/aws-sdk-go-v2/service/codebuild v1.79.0/go.mod h1:nw9J9NmOsBl+w/y4A8wOLlzWtD3YC0Wd+iVGb10mxAg=
 github.com/aws/aws-sdk-go-v2/service/ecr v1.67.6 h1:BHIggVj5wNU993bDiyv0AsVgCPXhgm79AR+2eeIMG+4=
 github.com/aws/aws-sdk-go-v2/service/ecr v1.67.6/go.mod h1:dzXWWHKZNbZlbuRu5AFyGbs9JDJ85wVvnn/Ahgu+4eU=
 github.com/aws/aws-sdk-go-v2/service/ecs v1.106.0 h1:RlkTN5iUcm+9f3cFuj79xn2aFKHAQypaHteDKhjImGY=
