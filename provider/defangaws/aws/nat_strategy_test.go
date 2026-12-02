@@ -14,6 +14,9 @@ func TestResolveNatGatewayStrategy(t *testing.T) {
 	privateSvc := compose.ServiceConfig{} // no host ports: private, default network allows egress
 	managedSvc := compose.ServiceConfig{Postgres: &compose.PostgresConfig{}}
 
+	objectStoreSvc := compose.ServiceConfig{ObjectStore: &compose.ObjectStoreConfig{}}
+	sidecarSvc := compose.ServiceConfig{NetworkMode: "service:a"}
+
 	tests := []struct {
 		name     string
 		value    string
@@ -24,6 +27,8 @@ func TestResolveNatGatewayStrategy(t *testing.T) {
 		{"auto, no services", "Auto", nil, awsxec2.NatGatewayStrategyNone, false},
 		{"auto, public only", "Auto", compose.Services{"a": publicSvc}, awsxec2.NatGatewayStrategyNone, false},
 		{"auto, managed only", "Auto", compose.Services{"a": managedSvc}, awsxec2.NatGatewayStrategyNone, false},
+		{"auto, object store only", "Auto", compose.Services{"a": objectStoreSvc}, awsxec2.NatGatewayStrategyNone, false},
+		{"auto, public with sidecar", "Auto", compose.Services{"a": publicSvc, "s": sidecarSvc}, awsxec2.NatGatewayStrategyNone, false},
 		{"auto, private needs egress", "Auto", compose.Services{"a": publicSvc, "b": privateSvc}, awsxec2.NatGatewayStrategySingle, false},
 		{"explicit none wins", "None", compose.Services{"b": privateSvc}, awsxec2.NatGatewayStrategyNone, false},
 		{"explicit single", "Single", nil, awsxec2.NatGatewayStrategySingle, false},

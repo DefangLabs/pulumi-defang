@@ -145,6 +145,10 @@ func resolveNatGatewayStrategy(
 	switch value {
 	case "Auto":
 		for _, svc := range services {
+			// Object stores are S3 buckets and sidecars share their parent's task: neither needs its own route.
+			if svc.ObjectStore != nil || svc.SidecarParent() != "" {
+				continue
+			}
 			if common.NeedNATGateway(networks, svc) {
 				return awsxec2.NatGatewayStrategySingle, nil
 			}
