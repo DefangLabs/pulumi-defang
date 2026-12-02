@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/DefangLabs/pulumi-defang/provider/common"
+	"github.com/DefangLabs/pulumi-defang/provider/compose"
 	"github.com/pulumi/pulumi-aws/sdk/v7/go/aws"
 	"github.com/pulumi/pulumi-aws/sdk/v7/go/aws/ec2"
 	"github.com/pulumi/pulumi-aws/sdk/v7/go/aws/route53"
@@ -13,6 +14,8 @@ import (
 )
 
 var errMissingPublicSubnets = errors.New("aws.publicSubnetIDs is required when adopting an existing VPC via aws.vpcID")
+
+var errInvalidNatStrategy = errors.New("invalid recipe nat-gateway-strategy")
 
 type NetworkingResult struct {
 	VpcID            pulumi.StringOutput
@@ -28,7 +31,12 @@ type NetworkingResult struct {
 // provided via AWSConfig. In both cases the project's private hosted zone is
 // created and attached to the VPC.
 func ResolveNetworking(
-	ctx *pulumi.Context, projectName string, cfg *AWSConfig, opt pulumi.ResourceOrInvokeOption,
+	ctx *pulumi.Context,
+	projectName string,
+	cfg *AWSConfig,
+	networks compose.Networks,
+	services compose.Services,
+	opt pulumi.ResourceOrInvokeOption,
 ) (*NetworkingResult, error) {
 	privateDomain := common.SafeLabel(projectName) + ".internal"
 
@@ -36,7 +44,10 @@ func ResolveNetworking(
 		return adoptVpc(ctx, privateDomain, cfg, opt)
 	}
 
-	strategy := awsxec2.NatGatewayStrategy(NatGatewayStrategy.Get(ctx)) // TODO: missing type checking
+	strategy, err := resolveNatGatewayStrategy(NatGatewayStrategy.Get(ctx), networks, services)
+	if err != nil {
+		return nil, err
+	}
 	numberOfAZs := NumberOfAvailabilityZones.Get(ctx)
 
 	region, err := aws.GetRegion(ctx, nil, opt)
@@ -126,6 +137,25 @@ func ResolveNetworking(
 		PublicNatIPs:     publicNatIps,
 		UseNatGW:         strategy != awsxec2.NatGatewayStrategyNone,
 	}, nil
+}
+
+// resolveNatGatewayStrategy maps the "nat-gateway-strategy" recipe value to an awsx strategy.
+// "Auto" picks Single when any service needs outbound access from a private subnet, else None.
+func resolveNatGatewayStrategy(
+	value string, networks compose.Networks, services compose.Services,
+) (awsxec2.NatGatewayStrategy, error) {
+	switch value {
+	case "Auto":
+		if common.AnyNeedNATGateway(networks, services, nil) {
+			return awsxec2.NatGatewayStrategySingle, nil
+		}
+		return awsxec2.NatGatewayStrategyNone, nil
+	case string(awsxec2.NatGatewayStrategyNone),
+		string(awsxec2.NatGatewayStrategySingle),
+		string(awsxec2.NatGatewayStrategyOnePerAz):
+		return awsxec2.NatGatewayStrategy(value), nil
+	}
+	return "", fmt.Errorf("%w %q: want Auto, None, Single or OnePerAz", errInvalidNatStrategy, value)
 }
 
 // adoptVpc uses the caller-provided VPC and subnets instead of creating a VPC.
