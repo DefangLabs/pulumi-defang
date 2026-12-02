@@ -23,6 +23,14 @@ func AcceptPublicTraffic(networks compose.Networks, service compose.ServiceConfi
 	return inDefaultNetwork && !IsNetworkInternal(networks, compose.DefaultNetwork) && service.HasHostPorts()
 }
 
+// NeedNATGateway reports whether the service is private but needs outbound internet access,
+// so it requires a NAT gateway. Services with public IPs and managed services do not.
+func NeedNATGateway(networks compose.Networks, service compose.ServiceConfig) bool {
+	return !AcceptPublicTraffic(networks, service) && // services with public IPs do not need a NAT GW
+		AllowEgress(networks, service) &&
+		!IsManagedService(service)
+}
+
 func IsManagedService(service compose.ServiceConfig) bool {
 	return service.Postgres != nil || service.Redis != nil
 }

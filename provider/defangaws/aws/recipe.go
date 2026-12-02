@@ -35,7 +35,7 @@ var (
 	HttpRedirectToHttps       = recipe.String("http-redirect-to-https", "HTTP_302")
 	LogRetentionDays          = recipe.Int("log-retention-days", 1)
 	MinHealthyPercent         = recipe.Int("min-healthy-percent", 0)
-	NatGatewayStrategy        = recipe.String("nat-gateway-strategy", "None") // None, Single, or OnePerAz
+	NatGatewayStrategy        = recipe.String("nat-gateway-strategy", "Auto") // Auto, None, Single, or OnePerAz
 	NumberOfAvailabilityZones = recipe.Int("number-of-availability-zones", 2)
 	RDSNodeType               = recipe.String("rds-node-type", "burstable")
 	// RedisEngine selects the managed Redis implementation: "elasticache" or "memorydb".

@@ -17,9 +17,7 @@ func NeedNATGateway(networks compose.Networks, services compose.Services) bool {
 }
 
 func needNATGateway(networks compose.Networks, service *compose.ServiceConfig) bool {
-	return !common.AcceptPublicTraffic(networks, *service) && // services with public IPs do not need a NAT GW
-		common.AllowEgress(networks, *service) &&
-		!common.IsManagedService(*service) &&
+	return common.NeedNATGateway(networks, *service) &&
 		!IsCloudRunService(service) &&
 		!isCloudRunJob(service)
 }
