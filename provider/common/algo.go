@@ -25,10 +25,26 @@ func AcceptPublicTraffic(networks compose.Networks, service compose.ServiceConfi
 
 // NeedNATGateway reports whether the service is private but needs outbound internet access,
 // so it requires a NAT gateway. Services with public IPs and managed services do not.
+// Object stores are buckets and sidecars share their parent's task: neither needs its own route.
 func NeedNATGateway(networks compose.Networks, service compose.ServiceConfig) bool {
-	return !AcceptPublicTraffic(networks, service) && // services with public IPs do not need a NAT GW
+	return service.ObjectStore == nil &&
+		service.SidecarParent() == "" &&
+		!AcceptPublicTraffic(networks, service) && // services with public IPs do not need a NAT GW
 		AllowEgress(networks, service) &&
 		!IsManagedService(service)
+}
+
+// AnyNeedNATGateway reports whether any service accepted by include needs a NAT gateway.
+// A nil include accepts every service; clouds use it to exclude their serverless runtimes.
+func AnyNeedNATGateway(
+	networks compose.Networks, services compose.Services, include func(*compose.ServiceConfig) bool,
+) bool {
+	for _, service := range services {
+		if (include == nil || include(&service)) && NeedNATGateway(networks, service) {
+			return true
+		}
+	}
+	return false
 }
 
 func IsManagedService(service compose.ServiceConfig) bool {
