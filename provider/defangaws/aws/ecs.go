@@ -1082,7 +1082,8 @@ func CreateECSService(
 
 			// No domain, no certificate: give the port an https:// URL through CloudFront.
 			if infra.UseCloudFront && svc.DomainName == "" && cloudFrontSupportsPort(port) {
-				domain, err := createCloudFrontForPort(ctx, serviceName, port, infra.httpListenerArn(), tg, infra.albDnsName(), tgLrOpt)
+				domain, err := createCloudFrontForPort(
+					ctx, serviceName, port, infra.httpListenerArn(), tg, infra.albDnsName(), tgLrOpt)
 				if err != nil {
 					return nil, err
 				}

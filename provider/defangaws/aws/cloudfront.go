@@ -86,7 +86,8 @@ func createCloudFrontForPort(
 		return pulumi.StringOutput{}, fmt.Errorf("creating CloudFront listener rule: %w", err)
 	}
 
-	dist, err := cloudfront.NewDistribution(ctx, fmt.Sprintf("%s-%d-cdn", serviceName, port.Target), &cloudfront.DistributionArgs{
+	distName := fmt.Sprintf("%s-%d-cdn", serviceName, port.Target)
+	dist, err := cloudfront.NewDistribution(ctx, distName, &cloudfront.DistributionArgs{
 		Comment:    pulumi.String("Defang " + routeKey),
 		Enabled:    pulumi.Bool(true),
 		PriceClass: pulumi.String("PriceClass_100"), // cheapest
@@ -114,9 +115,11 @@ func createCloudFrontForPort(
 				pulumi.String("GET"), pulumi.String("HEAD"), pulumi.String("OPTIONS"),
 				pulumi.String("PUT"), pulumi.String("POST"), pulumi.String("PATCH"), pulumi.String("DELETE"),
 			},
-			CachedMethods:         pulumi.StringArray{pulumi.String("GET"), pulumi.String("HEAD"), pulumi.String("OPTIONS")},
-			CachePolicyId:         pulumi.String(cloudFrontCachingDisabledPolicyID), // behave like the plain ALB
-			OriginRequestPolicyId: pulumi.String(cloudFrontAllViewerPolicyID),       // forward all viewer headers, cookies and query strings
+			CachedMethods: pulumi.StringArray{pulumi.String("GET"), pulumi.String("HEAD"), pulumi.String("OPTIONS")},
+			// behave like the plain ALB
+			CachePolicyId: pulumi.String(cloudFrontCachingDisabledPolicyID),
+			// forward all viewer headers, cookies and query strings
+			OriginRequestPolicyId: pulumi.String(cloudFrontAllViewerPolicyID),
 			TargetOriginId:        pulumi.String("alb"),
 			ViewerProtocolPolicy:  pulumi.String("redirect-to-https"),
 		},
