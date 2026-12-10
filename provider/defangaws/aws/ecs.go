@@ -81,6 +81,7 @@ type SharedInfra struct {
 	HttpListener   *lb.Listener       // nil if no ALB
 	HttpsListener  *lb.Listener       // nil if no ALB
 	Alb            *lb.LoadBalancer   // nil if no ALB
+	UseCloudFront  bool               // front each ingress port with CloudFront (no project domain, no ALB certificate)
 	Region         string
 	BuildInfra     *BuildInfra       // nil if no builds needed
 	PublicEcrCache *PullThroughCache // ECR public pull-through cache
@@ -1010,6 +1011,7 @@ func CreateECSService(
 		defaultListenerArn = infra.httpListenerArn()
 	}
 
+	var cloudFrontDomain *pulumi.StringOutput // https endpoint of the first CloudFront-fronted ingress port
 	if svc.HasIngressPorts() && defaultListenerArn != nil {
 		serviceLabel := common.ServiceLabel(serviceName)
 
@@ -1077,6 +1079,17 @@ func CreateECSService(
 				continue
 			}
 			prevRule = lr
+
+			// No domain, no certificate: give the port an https:// URL through CloudFront.
+			if infra.UseCloudFront && svc.DomainName == "" && cloudFrontSupportsPort(port) {
+				domain, err := createCloudFrontForPort(ctx, serviceName, port, infra.httpListenerArn(), tg, infra.albDnsName(), tgLrOpt)
+				if err != nil {
+					return nil, err
+				}
+				if cloudFrontDomain == nil {
+					cloudFrontDomain = &domain
+				}
+			}
 
 			loadBalancers = append(loadBalancers, &ecs.ServiceLoadBalancerArgs{
 				ContainerName:  pulumi.String(containerName),
@@ -1195,6 +1208,12 @@ func CreateECSService(
 	case hasIngress && infra.ProjectDomain != "":
 		// HTTP listener redirects to HTTPS when a cert is bound, so advertise https://.
 		endpointOutput = pulumix.Val(fmt.Sprintf("https://%s.%s", serviceLabel, infra.ProjectDomain))
+	case hasIngress && cloudFrontDomain != nil:
+		// No ProjectDomain: CloudFront terminates TLS in front of the ALB.
+		endpointOutput = pulumix.Apply(
+			pulumix.Output[string](*cloudFrontDomain),
+			func(domain string) string { return "https://" + domain },
+		)
 	case hasIngress && infra.albDnsName() != nil:
 		// No ProjectDomain: reach the service via the raw ALB DNS. createTgLrPair
 		// sets the listener-rule HostHeader to the ALB DNS name when no hostnames
