@@ -20,8 +20,11 @@ var (
 	// ConfigPath is the SSM path prefix ("/…/") for ${VAR} config resolution;
 	// empty means the default "/Defang/<project>/<stack>/". Lets deployments
 	// keep consuming parameters at a pre-existing path.
-	ConfigPath              = recipe.String("config-path", "")
-	CreateApexRecord        = recipe.Bool("create-apex-record", true)
+	ConfigPath       = recipe.String("config-path", "")
+	CreateApexRecord = recipe.Bool("create-apex-record", true)
+	// CloudFront puts a CloudFront distribution in front of the ALB for each ingress port when
+	// there is no project domain (and thus no certificate), to get an https:// URL out of the box.
+	CloudFront              = recipe.Bool("cloudfront", true)
 	DeletionProtection      = recipe.Bool("deletion-protection", false)
 	DeregistrationDelay     = recipe.Int("deregistration-delay", 0)
 	FargateCapacityProvider = recipe.String("fargate-capacity-provider", "FARGATE_SPOT")

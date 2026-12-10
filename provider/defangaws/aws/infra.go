@@ -225,6 +225,8 @@ func CreateProjectInfra(
 	}
 
 	if albRes != nil {
+		// Without a project domain or certificate the ALB can't serve HTTPS: front it with CloudFront.
+		result.UseCloudFront = projectDomain == "" && albRes.HttpsListener == nil && CloudFront.Get(ctx)
 		result.AlbSG = albRes.AlbSG
 		result.HttpListener = albRes.HttpListener
 		result.HttpsListener = albRes.HttpsListener
