@@ -38,7 +38,7 @@ func (r *scalewayModelRun) env(t *testing.T, name string) map[string]string {
 		if !v.IsMap() {
 			continue
 		}
-		for k, val := range v.AsMap().All {
+		for k, val := range v.AsMap().All() {
 			if val.IsString() { // secret or not: a secret is a flag on the value
 				out[k] = val.AsString()
 			}

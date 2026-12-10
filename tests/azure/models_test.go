@@ -86,7 +86,7 @@ func (r *azureModelRun) env(t *testing.T, app string) map[string]string {
 	require.True(t, ok, "no container app %q", app)
 	out := map[string]string{}
 	containers := inputs.Get("template").AsMap().Get("containers").AsArray()
-	for _, e := range containers.Get(0).AsMap().Get("env").AsArray().All {
+	for _, e := range containers.Get(0).AsMap().Get("env").AsArray().All() {
 		m := e.AsMap()
 		if v := m.Get("value"); v.IsString() {
 			out[m.Get("name").AsString()] = v.AsString()
