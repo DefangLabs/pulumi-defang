@@ -44,7 +44,7 @@ func (r *hostModeRun) named(t *testing.T, typ, name string) property.Map {
 func (r *hostModeRun) trafficSources(t *testing.T, service string) []string {
 	t.Helper()
 	var out []string
-	for _, v := range r.named(t, gcpFirewallType, service).Get("sourceRanges").AsArray().All {
+	for _, v := range r.named(t, gcpFirewallType, service).Get("sourceRanges").AsArray().All() {
 		out = append(out, v.AsString())
 	}
 	return out
@@ -54,7 +54,7 @@ func (r *hostModeRun) trafficSources(t *testing.T, service string) []string {
 func (r *hostModeRun) icmpSources(t *testing.T, service string) []string {
 	t.Helper()
 	var out []string
-	for _, v := range r.named(t, gcpFirewallType, service+"-icmp").Get("sourceRanges").AsArray().All {
+	for _, v := range r.named(t, gcpFirewallType, service+"-icmp").Get("sourceRanges").AsArray().All() {
 		out = append(out, v.AsString())
 	}
 	return out
