@@ -92,7 +92,7 @@ func TestConstructAwsProjectCloudFrontDisabled(t *testing.T) {
 func TestConstructAwsProjectCloudFrontSkipsServiceWithDomainName(t *testing.T) {
 	svc := property.New(property.NewMap(map[string]property.Value{
 		"image":      property.New("nginx:latest"),
-		"domainname": property.New("app.example.com"),
+		"domainName": property.New("app.example.com"),
 		"ports":      property.New(property.NewArray([]property.Value{testutil.IngressPort(8080)})),
 	}))
 	dists := constructAndCollect(t, nil, map[string]property.Value{"app": svc})
