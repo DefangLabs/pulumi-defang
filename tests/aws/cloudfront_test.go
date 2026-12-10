@@ -70,13 +70,15 @@ func TestConstructAwsProjectCloudFrontWithoutDomain(t *testing.T) {
 	})
 
 	// One distribution per ingress port, each routed to its own target group.
-	assert.Equal(t, []string{"api--3000", "app--8080"}, routeHeaders(t, dists))
+	assert.Equal(t, []string{"api-3000", "app-8080"}, routeHeaders(t, dists))
 
 	for _, d := range dists {
 		behavior := d.Get("defaultCacheBehavior").AsMap()
 		assert.Equal(t, "redirect-to-https", behavior.Get("viewerProtocolPolicy").AsString())
 		assert.Equal(t, "4135ea2d-6df8-44a3-9df3-4b5a84be39ad", behavior.Get("cachePolicyId").AsString(),
 			"caching must be disabled so the ALB behaves as before")
+		// AWS managed Managed-AllViewer policy; a wrong ID is rejected by CloudFront at deploy time.
+		assert.Equal(t, "216adef6-5c7f-47e4-b989-5492eafa07d3", behavior.Get("originRequestPolicyId").AsString())
 		origin := d.Get("origins").AsArray().AsSlice()[0].AsMap()
 		assert.Equal(t, "http-only", origin.Get("customOriginConfig").AsMap().Get("originProtocolPolicy").AsString())
 	}
@@ -97,4 +99,27 @@ func TestConstructAwsProjectCloudFrontSkipsServiceWithDomainName(t *testing.T) {
 	}))
 	dists := constructAndCollect(t, nil, map[string]property.Value{"app": svc})
 	assert.Empty(t, dists, "a service with its own domainname is not fronted by CloudFront")
+}
+
+// Service names that map to the same DNS label must still get distinct routes.
+func TestConstructAwsProjectCloudFrontDistinctRoutesForSimilarNames(t *testing.T) {
+	dists := constructAndCollect(t, nil, map[string]property.Value{
+		"foo_bar": testutil.ServiceWithPorts("nginx:latest", testutil.IngressPort(8080)),
+		"foo-bar": testutil.ServiceWithPorts("nginx:latest", testutil.IngressPort(8080)),
+	})
+	assert.Equal(t, []string{"foo-bar-8080", "foo_bar-8080"}, routeHeaders(t, dists))
+}
+
+// The same target port declared for the default and the plain-HTTP listener needs two target groups,
+// so it must get two distributions with distinct routes (and resource names).
+func TestConstructAwsProjectCloudFrontDistinctRoutesPerListener(t *testing.T) {
+	httpListenerPort := property.New(property.NewMap(map[string]property.Value{
+		"target":   property.New(float64(8080)),
+		"mode":     property.New("ingress"),
+		"listener": property.New("http"),
+	}))
+	dists := constructAndCollect(t, nil, map[string]property.Value{
+		"app": testutil.ServiceWithPorts("nginx:latest", testutil.IngressPort(8080), httpListenerPort),
+	})
+	assert.Equal(t, []string{"app-8080", "app-8080-http"}, routeHeaders(t, dists))
 }

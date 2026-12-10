@@ -3,7 +3,6 @@ package aws
 import (
 	"fmt"
 
-	"github.com/DefangLabs/pulumi-defang/provider/common"
 	"github.com/DefangLabs/pulumi-defang/provider/compose"
 	"github.com/pulumi/pulumi-aws/sdk/v7/go/aws/cloudfront"
 	"github.com/pulumi/pulumi-aws/sdk/v7/go/aws/lb"
@@ -30,15 +29,17 @@ const (
 	// https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/using-managed-cache-policies.html
 	cloudFrontCachingDisabledPolicyID = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad"
 	// https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/using-managed-origin-request-policies.html
-	cloudFrontAllViewerPolicyID = "216adef5-5c7f-47e3-b3d6-1ad3e1f7ee6c"
+	cloudFrontAllViewerPolicyID = "216adef6-5c7f-47e4-b989-5492eafa07d3"
 
 	// Longest origin read timeout allowed without a quota increase.
 	cloudFrontOriginReadTimeout = 60
 )
 
-// cloudFrontRouteKey identifies a service's ingress port in the route header.
+// cloudFrontRouteKey identifies a service's ingress port entry in the route header. It reuses the target
+// group's logical name, which is built from the raw service name, port, protocol and listener, so two
+// entries that need different target groups never share a key (or a resource name).
 func cloudFrontRouteKey(serviceName string, port compose.ServicePortConfig) string {
-	return fmt.Sprintf("%s--%d", common.ServiceLabel(serviceName), port.Target)
+	return targetGroupName(serviceName, int(port.Target), port.GetAppProtocol(), port.Listener)
 }
 
 // cloudFrontSupportsPort reports whether a service port can be fronted by CloudFront.
@@ -65,7 +66,7 @@ func createCloudFrontForPort(
 ) (pulumi.StringOutput, error) {
 	routeKey := cloudFrontRouteKey(serviceName, port)
 
-	rule, err := lb.NewListenerRule(ctx, fmt.Sprintf("%s-%d-cdn-rule", serviceName, port.Target), &lb.ListenerRuleArgs{
+	rule, err := lb.NewListenerRule(ctx, routeKey+"-cdn-rule", &lb.ListenerRuleArgs{
 		ListenerArn: httpListenerArn,
 		Actions: lb.ListenerRuleActionArray{
 			&lb.ListenerRuleActionArgs{
@@ -86,7 +87,7 @@ func createCloudFrontForPort(
 		return pulumi.StringOutput{}, fmt.Errorf("creating CloudFront listener rule: %w", err)
 	}
 
-	distName := fmt.Sprintf("%s-%d-cdn", serviceName, port.Target)
+	distName := routeKey + "-cdn"
 	dist, err := cloudfront.NewDistribution(ctx, distName, &cloudfront.DistributionArgs{
 		Comment:    pulumi.String("Defang " + routeKey),
 		Enabled:    pulumi.Bool(true),
