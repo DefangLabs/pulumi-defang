@@ -1,1 +1,3 @@
-examples/** @defangdevs
+# The agents team owns everything, including the workflows, the CD image and the provider.
+# This file only takes effect if the team has write access to the repository.
+*       @DefangLabs/agents
