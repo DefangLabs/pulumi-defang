@@ -1,0 +1,104 @@
+name: e2e
+
+# Deploys real infrastructure with the Defang CLI and checks it works.
+#
+# SECURITY: this repository is public, and this job gets cloud credentials through OIDC.
+# Whoever can run this workflow can deploy to the test account, so:
+# - It only runs on `main` (the `aws-e2e` environment must also be restricted to `main`
+#   and require a named human reviewer, with self-review prevented). GitHub enforces
+#   both BEFORE it issues the OIDC token, so a PR branch or fork never gets credentials.
+# - The AWS role trusts exactly `repo:DefangLabs/pulumi-defang:environment:aws-e2e`
+#   (DefangLabs/defang-mvp, pulumi/infrastructure/aws/pulumi_defang_e2e.ts), in a
+#   disposable account, and is deliberately not reachable through the shared CI role.
+# - Never add `pull_request_target`, and never run PR code in this job. Workflow changes
+#   need review from the code owners (.github/CODEOWNERS).
+# Only `workflow_dispatch` for now; add a trigger after a few clean runs.
+
+on:
+  workflow_dispatch:
+    inputs:
+      fabric:
+        description: >-
+          Defang Fabric to deploy against. Staging runs the CD image that the test workflow
+          pins on every push to main, so this tests what was just merged.
+        default: fabric-staging.defang.dev
+        required: true
+
+permissions: {}
+
+jobs:
+  aws-cloudfront:
+    name: aws (alb + cloudfront)
+    # Belt and braces next to the environment's own branch restriction.
+    if: github.repository == 'DefangLabs/pulumi-defang' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: aws-e2e
+    concurrency:
+      group: e2e-aws
+      cancel-in-progress: false # never abandon a deployment half-way; leaked resources cost money
+    permissions:
+      contents: read
+      id-token: write # OIDC for AWS, and for the Defang login
+    env:
+      DEFANG_FABRIC: ${{ inputs.fabric }}
+      AWS_REGION: us-west-2
+      E2E_PROJECT: pd-e2e-${{ github.run_id }}
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_E2E_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-duration-seconds: 3600
+
+      # --ttl makes the CD destroy the stack by itself if this job dies before the teardown step.
+      - name: Deploy
+        id: deploy
+        uses: DefangLabs/defang-github-action@981924edd6d4dec17d6ddb03e956174223bcec55 # v2.5.0
+        with:
+          cwd: e2e/aws-cloudfront
+          provider: aws
+          project: ${{ env.E2E_PROJECT }}
+          command: compose up --ttl 2h
+
+      - name: Check the CloudFront endpoint
+        env:
+          ENDPOINT: ${{ steps.deploy.outputs.endpoint }}
+        run: |
+          echo "endpoint: ${ENDPOINT:-<none>}"
+          case "$ENDPOINT" in
+            https://*.cloudfront.net*) ;;
+            *) echo "::error::expected an https://*.cloudfront.net endpoint, got '${ENDPOINT}'"; exit 1 ;;
+          esac
+          # A new distribution takes a few minutes to answer everywhere.
+          curl --fail --silent --show-error --location --max-time 20 \
+            --retry 30 --retry-delay 10 --retry-all-errors \
+            --output /dev/null --write-out 'status=%{http_code} url=%{url_effective}\n' "$ENDPOINT"
+          # Plain http must redirect to https.
+          code="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 "http://${ENDPOINT#https://}")"
+          echo "http status: $code"
+          case "$code" in 301|302|307|308) ;; *) echo "::error::http did not redirect to https ($code)"; exit 1 ;; esac
+
+      # The deploy can run for most of the role's 1h session; get fresh credentials for the teardown.
+      - name: Configure AWS credentials for teardown
+        if: always()
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_E2E_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-duration-seconds: 3600
+
+      - name: Tear down
+        if: always()
+        uses: DefangLabs/defang-github-action@981924edd6d4dec17d6ddb03e956174223bcec55 # v2.5.0
+        with:
+          cwd: e2e/aws-cloudfront
+          provider: aws
+          project: ${{ env.E2E_PROJECT }}
+          command: compose down
