@@ -123,3 +123,52 @@ func TestConstructAwsProjectCloudFrontDistinctRoutesPerListener(t *testing.T) {
 	})
 	assert.Equal(t, []string{"app-8080", "app-8080-http"}, routeHeaders(t, dists))
 }
+
+// The CLI cannot know a service's public URL until the deploy has finished, so the
+// Project's `endpoints` output (exported as the stack output of the same name by the CD)
+// must carry it. Without a project domain that is the CloudFront URL, not the raw ALB.
+func TestConstructAwsProjectEndpointsOutputHasCloudFrontURL(t *testing.T) {
+	const albDNS = "defang-alb-123.us-west-2.elb.amazonaws.com"
+	mock := &integration.MockResourceMonitor{
+		NewResourceF: func(args integration.MockResourceArgs) (string, property.Map, error) {
+			out := args.Inputs.AsMap()
+			switch string(args.TypeToken) {
+			case "aws:lb/loadBalancer:LoadBalancer":
+				out["dnsName"] = property.New(albDNS)
+			case "aws:cloudfront/distribution:Distribution":
+				// A distinct domain per distribution, derived from the (unique) resource name.
+				out["domainName"] = property.New(args.Name + ".cloudfront.net")
+			}
+			return args.Name, property.NewMap(out), nil
+		},
+	}
+	server := testutil.MakeAwsTestServer(integration.WithMocks(mock))
+	resp, err := server.Construct(p.ConstructRequest{
+		Urn: testutil.AwsURN("Project"),
+		Inputs: testutil.ServicesMap(map[string]property.Value{
+			"app":    testutil.ServiceWithPorts("nginx:latest", testutil.IngressPort(8080)),
+			"worker": testutil.ServiceWithImage("myapp:worker"), // no ingress
+			// gRPC cannot be fronted by CloudFront (the ALB has no certificate for HTTP/2 to the origin).
+			"grpc": testutil.ServiceWithPorts("nginx:latest", property.New(property.NewMap(map[string]property.Value{
+				"target":      property.New(float64(50051)),
+				"mode":        property.New("ingress"),
+				"appProtocol": property.New("grpc"),
+			}))),
+		}),
+	})
+	require.NoError(t, err)
+
+	endpoints := resp.State.Get("endpoints").AsMap()
+	get := func(name string) string {
+		v, ok := endpoints.GetOk(name)
+		require.True(t, ok, "no endpoint for %q", name)
+		return v.AsString()
+	}
+
+	app := get("app")
+	assert.Regexp(t, `^https://.+\.cloudfront\.net$`, app, "an HTTP ingress service is reached through CloudFront over https")
+	assert.NotContains(t, app, albDNS, "the raw ALB name must not be advertised when CloudFront is in front")
+
+	assert.Equal(t, "http://"+albDNS, get("grpc"), "a port CloudFront cannot front falls back to the ALB")
+	assert.Equal(t, "worker", get("worker"), "a service without ingress has no public URL")
+}
