@@ -1,6 +1,6 @@
 module github.com/DefangLabs/pulumi-defang/cd
 
-go 1.26.11
+go 1.26.12
 
 replace (
 	github.com/DefangLabs/pulumi-defang => ../

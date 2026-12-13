@@ -1,6 +1,6 @@
 module github.com/DefangLabs/pulumi-defang
 
-go 1.26.11
+go 1.26.12
 
 replace gopkg.in/yaml.v3 => go.yaml.in/yaml/v3 v3.0.1
 
