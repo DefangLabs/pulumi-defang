@@ -77,9 +77,11 @@ jobs:
             *) echo "::error::expected an https://*.cloudfront.net endpoint, got '${ENDPOINT}'"; exit 1 ;;
           esac
           # A new distribution takes a few minutes to answer everywhere.
-          curl --fail --silent --show-error --location --max-time 20 \
+          status="$(curl --fail --silent --show-error --location --max-time 20 \
             --retry 30 --retry-delay 10 --retry-all-errors \
-            --output /dev/null --write-out 'status=%{http_code} url=%{url_effective}\n' "$ENDPOINT"
+            --output /dev/null --write-out '%{http_code}' "$ENDPOINT")"
+          echo "https status: $status"
+          [ "$status" = 200 ] || { echo "::error::expected HTTP 200, got $status"; exit 1; }
           # Plain http must redirect to https.
           code="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 "http://${ENDPOINT#https://}")"
           echo "http status: $code"
