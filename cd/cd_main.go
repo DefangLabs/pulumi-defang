@@ -23,7 +23,8 @@ import (
 )
 
 func cdMain(ctx context.Context, args ...string) error {
-	etag := os.Getenv("DEFANG_ETAG")
+	// Azure's CLI launches the CD job with ETAG instead of DEFANG_ETAG.
+	etag := getenv("DEFANG_ETAG", os.Getenv("ETAG"))
 	eventsUploadUrl := os.Getenv("DEFANG_EVENTS_UPLOAD_URL")
 	jsonOutput := getenvBool("DEFANG_JSON")
 	projectName := os.Getenv("PROJECT") // required
@@ -175,6 +176,7 @@ func cdMain(ctx context.Context, args ...string) error {
 			optup.EventStreams(evtCh),
 			optup.TargetDependents(),
 			optup.Target(pulumiTargets),
+			optup.Message(etag), // deployment ID in the stack's update history
 		}
 		if pulumiDebug {
 			upOpts = append(upOpts, optup.DebugLogging(debugLog))
@@ -222,6 +224,7 @@ func cdMain(ctx context.Context, args ...string) error {
 			optdestroy.ContinueOnError(),
 			optdestroy.TargetDependents(),
 			optdestroy.Target(pulumiTargets),
+			optdestroy.Message(etag), // deployment ID in the stack's update history
 		}
 		// A targeted destroy leaves resources in the stack, so only remove
 		// the stack when destroying everything.
@@ -265,6 +268,7 @@ func cdMain(ctx context.Context, args ...string) error {
 			optrefresh.EventStreams(evtCh),
 			optrefresh.TargetDependents(),
 			optrefresh.Target(pulumiTargets),
+			optrefresh.Message(etag), // deployment ID in the stack's update history
 		}
 		if pulumiDebug {
 			refreshOpts = append(refreshOpts, optrefresh.DebugLogging(debugLog))
