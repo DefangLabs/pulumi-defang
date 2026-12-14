@@ -22,18 +22,15 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// destroyOptions returns the options that decide what a down or destroy does
-// to the stack, apart from logging and progress output.
+// destroyOptions returns the options that differ between down and destroy,
+// plus the ones that keep the stack's update history.
 //
 // The stack is never removed: `pulumi stack rm` also deletes the stack's
 // update history (.pulumi/history/<project>/<stack>/), which is the record of
 // past deployments, downs included. A destroyed stack keeps an empty state
 // file, which the CLI's stack listing already skips (no resources).
-func destroyOptions(command client.CdCommand, etag string, targets []string, guarded bool) []optdestroy.Option {
+func destroyOptions(command client.CdCommand, etag string, guarded bool) []optdestroy.Option {
 	opts := []optdestroy.Option{
-		optdestroy.ContinueOnError(),
-		optdestroy.TargetDependents(),
-		optdestroy.Target(targets),
 		optdestroy.Message(etag), // deployment ID in the stack's update history
 	}
 	// down = refresh + destroy (consistent with legacy behavior)
@@ -239,12 +236,15 @@ func cdMain(ctx context.Context, args ...string) error {
 		}
 
 	case client.CdCommandDown, client.CdCommandDestroy:
-		destroyOpts := append(destroyOptions(command, etag, pulumiTargets, destroyGuard != nil),
+		destroyOpts := append(destroyOptions(command, etag, destroyGuard != nil),
 			optdestroy.UserAgent(userAgent),
 			optdestroy.Color(color()),
 			optdestroy.SuppressProgress(),
 			optdestroy.ProgressStreams(progressStream),
 			optdestroy.ErrorProgressStreams(errorProgressStream),
+			optdestroy.ContinueOnError(),
+			optdestroy.TargetDependents(),
+			optdestroy.Target(pulumiTargets),
 		)
 		if pulumiDebug {
 			destroyOpts = append(destroyOpts, optdestroy.DebugLogging(debugLog))
