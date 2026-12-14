@@ -1,0 +1,18 @@
+# Kitchen-sink end-to-end fixture: ONE compose project that every cloud deploys (e2e.yml runs it per
+# provider), so coverage grows here instead of in per-cloud/per-feature fixtures.
+# Covered so far: a public ingress service WITHOUT `domainname:` (AWS: ALB + CloudFront, see
+# provider/defangaws/aws/cloudfront.go). TODO: a public service WITH `domainname:` (needs a delegated test zone).
+name: pd-e2e
+services:
+  web:
+    image: public.ecr.aws/docker/library/nginx:alpine
+    ports:
+      - mode: ingress
+        target: 80
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost/"]
+    deploy:
+      resources:
+        reservations:
+          cpus: "0.25"
+          memory: 256M
