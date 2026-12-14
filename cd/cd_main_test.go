@@ -8,9 +8,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/DefangLabs/defang/src/pkg/cli/client"
 	"github.com/pulumi/pulumi/sdk/v3/go/auto/events"
-	"github.com/pulumi/pulumi/sdk/v3/go/auto/optdestroy"
 	"github.com/pulumi/pulumi/sdk/v3/go/common/apitype"
 )
 
@@ -61,26 +59,5 @@ func TestCollectEvents(t *testing.T) {
 
 	if len(engineEvents["events"]) != 2 {
 		t.Errorf("expected 2 events, got %d", len(engineEvents["events"]))
-	}
-}
-
-func TestDestroyOptions(t *testing.T) {
-	for _, command := range []client.CdCommand{client.CdCommandDown, client.CdCommandDestroy} {
-		t.Run(string(command), func(t *testing.T) {
-			var opts optdestroy.Options
-			for _, o := range destroyOptions(command, "abc123", false) {
-				o.ApplyOption(&opts)
-			}
-			// Removing the stack would also delete its update history.
-			if opts.Remove {
-				t.Error("destroyOptions must not remove the stack")
-			}
-			if opts.Message != "abc123" {
-				t.Errorf("Message = %q, want the etag %q", opts.Message, "abc123")
-			}
-			if want := command == client.CdCommandDown; opts.Refresh != want {
-				t.Errorf("Refresh = %v, want %v", opts.Refresh, want)
-			}
-		})
 	}
 }

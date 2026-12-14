@@ -22,27 +22,6 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// destroyOptions returns the options that differ between down and destroy,
-// plus the ones that keep the stack's update history.
-//
-// The stack is never removed: `pulumi stack rm` also deletes the stack's
-// update history (.pulumi/history/<project>/<stack>/), which is the record of
-// past deployments, downs included. A destroyed stack keeps an empty state
-// file, which the CLI's stack listing already skips (no resources).
-func destroyOptions(command client.CdCommand, etag string, guarded bool) []optdestroy.Option {
-	opts := []optdestroy.Option{
-		optdestroy.Message(etag), // deployment ID in the stack's update history
-	}
-	// down = refresh + destroy (consistent with legacy behavior)
-	if command == client.CdCommandDown {
-		opts = append(opts, optdestroy.Refresh())
-	}
-	if guarded {
-		opts = append(opts, optdestroy.RunProgram(true))
-	}
-	return opts
-}
-
 func cdMain(ctx context.Context, args ...string) error {
 	// Azure's CLI launches the CD job with ETAG instead of DEFANG_ETAG.
 	etag := getenv("DEFANG_ETAG", os.Getenv("ETAG"))
@@ -236,7 +215,7 @@ func cdMain(ctx context.Context, args ...string) error {
 		}
 
 	case client.CdCommandDown, client.CdCommandDestroy:
-		destroyOpts := append(destroyOptions(command, etag, destroyGuard != nil),
+		destroyOpts := []optdestroy.Option{
 			optdestroy.UserAgent(userAgent),
 			optdestroy.Color(color()),
 			optdestroy.SuppressProgress(),
@@ -245,7 +224,20 @@ func cdMain(ctx context.Context, args ...string) error {
 			optdestroy.ContinueOnError(),
 			optdestroy.TargetDependents(),
 			optdestroy.Target(pulumiTargets),
-		)
+			optdestroy.Message(etag), // deployment ID in the stack's update history
+		}
+		// A targeted destroy leaves resources in the stack, so only remove
+		// the stack when destroying everything.
+		if len(pulumiTargets) == 0 {
+			destroyOpts = append(destroyOpts, optdestroy.Remove())
+		}
+		// down = refresh + destroy (consistent with legacy behavior)
+		if command == "down" {
+			destroyOpts = append(destroyOpts, optdestroy.Refresh())
+		}
+		if destroyGuard != nil {
+			destroyOpts = append(destroyOpts, optdestroy.RunProgram(true))
+		}
 		if pulumiDebug {
 			destroyOpts = append(destroyOpts, optdestroy.DebugLogging(debugLog))
 		}
