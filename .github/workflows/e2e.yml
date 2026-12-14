@@ -62,7 +62,7 @@ jobs:
         id: deploy
         uses: DefangLabs/defang-github-action@981924edd6d4dec17d6ddb03e956174223bcec55 # v2.5.0
         with:
-          cwd: e2e/aws-cloudfront
+          cwd: e2e/kitchen-sink
           provider: aws
           project: ${{ env.E2E_PROJECT }}
           command: compose up --ttl 2h
@@ -98,7 +98,7 @@ jobs:
         if: always()
         uses: DefangLabs/defang-github-action@981924edd6d4dec17d6ddb03e956174223bcec55 # v2.5.0
         with:
-          cwd: e2e/aws-cloudfront
+          cwd: e2e/kitchen-sink
           provider: aws
           project: ${{ env.E2E_PROJECT }}
           command: compose down
