@@ -25,7 +25,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/codebuild v1.79.3
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.117.1
 	github.com/hashicorp/go-retryablehttp v0.7.8
-	github.com/pulumi/pulumi-aws/sdk/v7 v7.55.0
+	github.com/pulumi/pulumi-aws/sdk/v7 v7.56.0
 	github.com/pulumi/pulumi-azure-native-sdk/app/v3 v3.32.0
 	github.com/pulumi/pulumi-azure-native-sdk/authorization/v3 v3.32.0
 	github.com/pulumi/pulumi-azure-native-sdk/storage/v3 v3.32.0
