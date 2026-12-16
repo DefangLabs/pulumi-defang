@@ -194,7 +194,9 @@ func CreatePostgresFlexible(
 		return nil, fmt.Errorf("creating PostgreSQL Flexible Server: %w", err)
 	}
 
-	serverChildOpts := []pulumi.ResourceOption{pulumi.Parent(server), opt}
+	// Children are deliberately parented to the component (via opt), not to the
+	// server: changing the parent would alter their URNs and replace live resources.
+	serverChildOpts := []pulumi.ResourceOption{opt}
 
 	// Allowlist extensions. Azure Postgres Flexible Server blocks CREATE EXTENSION
 	// unless the extension is listed in the azure.extensions server parameter first.
