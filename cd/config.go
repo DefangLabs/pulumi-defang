@@ -17,6 +17,10 @@ func stackConfigJson(recipePulumiConfig string) (string, error) {
 		if err := unmarshalRecipe(recipePulumiConfig, config); err != nil {
 			return "", err
 		}
+		// Recipes only carry overrides; the default autonaming rules live here.
+		if err := mergeDefaultAutonaming(config); err != nil {
+			return "", err
+		}
 	} else {
 		// Legacy path: init stack config
 		prefix := getenv("DEFANG_PREFIX", "Defang")
@@ -27,11 +31,6 @@ func stackConfigJson(recipePulumiConfig string) (string, error) {
 	err := addStackConfigFromEnv(config)
 	if err != nil {
 		return "", err
-	}
-	if config["defang:provider"].Value == scalewayProvider {
-		if err := ensureScalewayRegistryAutonaming(config); err != nil {
-			return "", err
-		}
 	}
 	configJson, err := json.Marshal(config)
 	if err != nil {
@@ -96,13 +95,23 @@ func setDefaultStackConfig(prefix string, config configMap) {
 	// separator. Store it before we append the hyphen used for the autonaming
 	// patterns below, otherwise the separator is doubled (e.g. "Defang--proj").
 	config["defang:prefix"] = configValue{Value: prefix}
+	config["pulumi:autonaming"] = configValue{Value: defaultAutonaming(prefix)}
+}
+
+// defaultAutonaming returns the built-in pulumi:autonaming rules for the bare
+// prefix (e.g. "Defang"): the default pattern plus the per-provider and
+// per-resource-type overrides for name-length and lowercase limits. They live
+// here, next to the code that creates the resources, so a new resource type
+// adds its rule without a CLI release; recipes only carry overrides, which
+// mergeDefaultAutonaming layers on top of these.
+func defaultAutonaming(prefix string) map[string]any {
 	if prefix != "" {
 		prefix += "-"
 	}
 	lowerPrefix := strings.ToLower(prefix)
 	// Types that reject an uppercase physical name all share this pattern.
 	lowercased := map[string]string{"pattern": lowerPrefix + defaultAutonamingSuffix}
-	config["pulumi:autonaming"] = configValue{Value: map[string]any{
+	return map[string]any{
 		"pattern": prefix + defaultAutonamingSuffix,
 		"providers": map[string]any{
 			scalewayProvider: map[string]any{
@@ -207,7 +216,72 @@ func setDefaultStackConfig(prefix string, config configMap) {
 				},
 			},
 		},
-	}}
+	}
+}
+
+// autonamingEntryDepth is how deep a resource-type entry sits in the
+// pulumi:autonaming object (root > providers > <provider> > resources >
+// <type>). Entries are replaced wholesale, never merged field by field, so a
+// user's pattern for a type does not inherit a default's other settings.
+const autonamingEntryDepth = 4
+
+// mergeAutonaming layers override on top of base and returns the result.
+// Objects merge per key down to autonamingEntryDepth; anything else in
+// override replaces what base has.
+func mergeAutonaming(base, override map[string]any, depth int) map[string]any {
+	merged := make(map[string]any, len(base)+len(override))
+	for k, v := range base {
+		merged[k] = v
+	}
+	for k, v := range override {
+		if o, ok := v.(map[string]any); ok && depth+1 < autonamingEntryDepth {
+			if b, ok := merged[k].(map[string]any); ok {
+				merged[k] = mergeAutonaming(b, o, depth+1)
+				continue
+			}
+		}
+		merged[k] = v
+	}
+	return merged
+}
+
+// mergeDefaultAutonaming fills in config["pulumi:autonaming"] from the built-in
+// defaults: per provider and per resource type, the recipe's entries win. A
+// recipe with no pulumi:autonaming gets the defaults as they are. The prefix is
+// the recipe's defang:prefix, else DEFANG_PREFIX, else "Defang".
+func mergeDefaultAutonaming(config configMap) error {
+	prefix := getenv("DEFANG_PREFIX", "Defang")
+	if p, ok := config["defang:prefix"].Value.(string); ok {
+		prefix = p
+	}
+	defaults := defaultAutonaming(prefix)
+
+	value, present := config["pulumi:autonaming"]
+	if !present || value.Value == nil {
+		config["pulumi:autonaming"] = configValue{Value: defaults}
+		return nil
+	}
+	var override map[string]any
+	switch v := value.Value.(type) {
+	case map[string]any:
+		override = v
+	case string: // structured config is also stored as a JSON string
+		if err := json.Unmarshal([]byte(v), &override); err != nil {
+			return fmt.Errorf("reading autonaming config: %w", err)
+		}
+	default:
+		return fmt.Errorf("autonaming config: %w", errAutonamingObject)
+	}
+	for _, key := range []string{"providers"} {
+		if child, exists := override[key]; exists {
+			if _, ok := child.(map[string]any); !ok {
+				return fmt.Errorf("autonaming config %q: %w", key, errAutonamingObject)
+			}
+		}
+	}
+	value.Value = mergeAutonaming(defaults, override, 0)
+	config["pulumi:autonaming"] = value
+	return nil
 }
 
 // addStackConfigFromEnv adds any stack config from legacy environment variables.
@@ -349,44 +423,4 @@ func (c configValue) MarshalJSON() ([]byte, error) {
 		}
 		return json.Marshal(map[string]any{"value": string(value), "objectValue": json.RawMessage(value)})
 	}
-}
-
-// Recipes written before Scaleway builds had no registry naming override.
-// Backfill only that entry, preserving the recipe's explicit resource settings.
-func ensureScalewayRegistryAutonaming(config configMap) error {
-	value := config["pulumi:autonaming"]
-	data, err := json.Marshal(value.Value)
-	if err != nil {
-		return fmt.Errorf("encoding autonaming config: %w", err)
-	}
-	if encoded, ok := value.Value.(string); ok {
-		data = []byte(encoded)
-	}
-	var autonaming map[string]any
-	if err := json.Unmarshal(data, &autonaming); err != nil {
-		return fmt.Errorf("reading autonaming config: %w", err)
-	}
-	if autonaming == nil {
-		autonaming = make(map[string]any)
-	}
-	current := autonaming
-	for _, key := range []string{"providers", scalewayProvider, autonamingResourcesKey} {
-		if child, exists := current[key]; exists {
-			object, ok := child.(map[string]any)
-			if !ok {
-				return fmt.Errorf("autonaming config %q: %w", key, errAutonamingObject)
-			}
-			current = object
-		} else {
-			object := make(map[string]any)
-			current[key] = object
-			current = object
-		}
-	}
-	if _, exists := current[scalewayRegistryType]; !exists {
-		current[scalewayRegistryType] = map[string]any{"pattern": scalewayRegistryPattern}
-	}
-	value.Value = autonaming
-	config["pulumi:autonaming"] = value
-	return nil
 }
