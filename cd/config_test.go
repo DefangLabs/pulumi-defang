@@ -788,6 +788,22 @@ func TestMergeDefaultAutonaming(t *testing.T) {
 		require.Equal(t, map[string]any{"maxLength": float64(20)}, resource(a, "aws", "aws:ecr/repository:Repository"))
 	})
 
+	t.Run("recipe mode does not inherit a default pattern", func(t *testing.T) {
+		a := decode(t, `config:
+  pulumi:autonaming:
+    mode: verbatim
+    providers:
+      gcp:
+        mode: default`)
+		require.Equal(t, "verbatim", a["mode"])
+		require.NotContains(t, a, "pattern")
+		gcp := a["providers"].(map[string]any)["gcp"].(map[string]any)
+		require.Equal(t, "default", gcp["mode"])
+		require.NotContains(t, gcp, "pattern")
+		// Other providers keep their defaults.
+		require.Equal(t, "${name}-${hex(4)}", resource(a, "aws", "aws:lb/targetGroup:TargetGroup")["pattern"])
+	})
+
 	t.Run("JSON string value", func(t *testing.T) {
 		a := decode(t, `{"pulumi:autonaming":{"value":"{\"pattern\":\"Custom-${name}\"}"}}`)
 		require.Equal(t, "Custom-${name}", a["pattern"])

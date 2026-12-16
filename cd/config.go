@@ -233,6 +233,13 @@ func mergeAutonaming(base, override map[string]any, depth int) map[string]any {
 	for k, v := range base {
 		merged[k] = v
 	}
+	// Pulumi rejects an autonaming object that has both mode and pattern/enforce
+	// ("cannot specify both mode and pattern/enforce"), so a recipe's mode at
+	// this scope must not inherit a default pattern.
+	if _, hasMode := override["mode"]; hasMode {
+		delete(merged, "pattern")
+		delete(merged, "enforce")
+	}
 	for k, v := range override {
 		if o, ok := v.(map[string]any); ok && depth+1 < autonamingEntryDepth {
 			if b, ok := merged[k].(map[string]any); ok {
