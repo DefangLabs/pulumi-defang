@@ -733,3 +733,96 @@ func TestScalewayRecipeRegistryAutonaming(t *testing.T) {
 		})
 	}
 }
+
+func TestMergeDefaultAutonaming(t *testing.T) {
+	unsetenv(t, "DEFANG_PREFIX")
+	decode := func(t *testing.T, recipe string) map[string]any {
+		t.Helper()
+		cfg := configMap{}
+		require.NoError(t, unmarshalRecipe(recipe, cfg))
+		require.NoError(t, mergeDefaultAutonaming(cfg))
+		raw, err := json.Marshal(cfg["pulumi:autonaming"].Value)
+		require.NoError(t, err)
+		var out map[string]any
+		require.NoError(t, json.Unmarshal(raw, &out))
+		return out
+	}
+	resource := func(a map[string]any, provider, typ string) map[string]any {
+		t.Helper()
+		return a["providers"].(map[string]any)[provider].(map[string]any)[autonamingResourcesKey].(map[string]any)[typ].(map[string]any)
+	}
+
+	t.Run("recipe without autonaming gets the defaults", func(t *testing.T) {
+		a := decode(t, "config: {}")
+		require.Equal(t, "Defang-"+defaultAutonamingSuffix, a["pattern"])
+		require.Equal(t, "defang-${name}-${hex(7)}", resource(a, "scaleway", scalewayRegistryType)["pattern"])
+		require.Equal(t, shortAutonamingPattern, resource(a, "azure-native", "azure-native:app:Job")["pattern"])
+	})
+
+	t.Run("recipe entries win per resource type, other defaults are kept", func(t *testing.T) {
+		a := decode(t, `config:
+  pulumi:autonaming:
+    pattern: lio-${name}
+    providers:
+      aws:
+        resources:
+          aws:ecs/service:Service:
+            pattern: custom-${hex(7)}
+          aws:s3/bucket:Bucket:
+            pattern: bkt-${hex(7)}`)
+		require.Equal(t, "lio-${name}", a["pattern"])
+		require.Equal(t, "custom-${hex(7)}", resource(a, "aws", "aws:ecs/service:Service")["pattern"])
+		require.Equal(t, "bkt-${hex(7)}", resource(a, "aws", "aws:s3/bucket:Bucket")["pattern"])
+		require.Equal(t, "${name}-${hex(4)}", resource(a, "aws", "aws:lb/targetGroup:TargetGroup")["pattern"])
+		require.Equal(t, shortAutonamingPattern, resource(a, "azure-native", "azure-native:app:Job")["pattern"])
+	})
+
+	t.Run("a resource entry replaces the default entry wholesale", func(t *testing.T) {
+		a := decode(t, `config:
+  pulumi:autonaming:
+    providers:
+      aws:
+        resources:
+          aws:ecr/repository:Repository:
+            maxLength: 20`)
+		require.Equal(t, map[string]any{"maxLength": float64(20)}, resource(a, "aws", "aws:ecr/repository:Repository"))
+	})
+
+	t.Run("recipe mode does not inherit a default pattern", func(t *testing.T) {
+		a := decode(t, `config:
+  pulumi:autonaming:
+    mode: verbatim
+    providers:
+      gcp:
+        mode: default`)
+		require.Equal(t, "verbatim", a["mode"])
+		require.NotContains(t, a, "pattern")
+		gcp := a["providers"].(map[string]any)["gcp"].(map[string]any)
+		require.Equal(t, "default", gcp["mode"])
+		require.NotContains(t, gcp, "pattern")
+		// Other providers keep their defaults.
+		require.Equal(t, "${name}-${hex(4)}", resource(a, "aws", "aws:lb/targetGroup:TargetGroup")["pattern"])
+	})
+
+	t.Run("JSON string value", func(t *testing.T) {
+		a := decode(t, `{"pulumi:autonaming":{"value":"{\"pattern\":\"Custom-${name}\"}"}}`)
+		require.Equal(t, "Custom-${name}", a["pattern"])
+		require.Equal(t, scalewayRegistryPattern, resource(a, "scaleway", scalewayRegistryType)["pattern"])
+	})
+
+	t.Run("recipe prefix", func(t *testing.T) {
+		a := decode(t, "config:\n  defang:prefix: Acme")
+		require.Equal(t, "Acme-"+defaultAutonamingSuffix, a["pattern"])
+	})
+
+	t.Run("invalid", func(t *testing.T) {
+		for _, recipe := range []string{
+			"config:\n  pulumi:autonaming:\n    providers: invalid",
+			"config:\n  pulumi:autonaming: 42",
+		} {
+			cfg := configMap{}
+			require.NoError(t, unmarshalRecipe(recipe, cfg))
+			require.ErrorIs(t, mergeDefaultAutonaming(cfg), errAutonamingObject)
+		}
+	})
+}
