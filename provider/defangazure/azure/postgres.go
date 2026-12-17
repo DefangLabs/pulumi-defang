@@ -173,7 +173,9 @@ func postgresServerOpts(ctx *pulumi.Context, opt pulumi.ResourceOrInvokeOption) 
 
 // lockPostgresServer enforces the recipe's deletion-protection opinion. Pulumi deletes the lock
 // before the server (it depends on it), so `down` still works.
-func lockPostgresServer(ctx *pulumi.Context, name string, server *dbforpostgresql.Server, opts ...pulumi.ResourceOption) error {
+func lockPostgresServer(
+	ctx *pulumi.Context, name string, server *dbforpostgresql.Server, opts ...pulumi.ResourceOption,
+) error {
 	if !DeletionProtection.Get(ctx) {
 		return nil
 	}
