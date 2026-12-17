@@ -162,6 +162,23 @@ func buildPostgresServerArgs(
 	return serverArgs, nil
 }
 
+// lockPostgresServer enforces the recipe's deletion-protection opinion. Pulumi deletes the lock
+// before the server (it depends on it), so `down` still works.
+func lockPostgresServer(ctx *pulumi.Context, name string, server *dbforpostgresql.Server, opts ...pulumi.ResourceOption) error {
+	if !DeletionProtection.Get(ctx) {
+		return nil
+	}
+	if _, err := authorization.NewManagementLockByScope(ctx, name+"-lock", &authorization.ManagementLockByScopeArgs{
+		Level:    pulumi.String("CanNotDelete"),
+		Notes:    pulumi.String("Defang deletion-protection"),
+		LockName: pulumi.String("defang-deletion-protection"),
+		Scope:    server.ID().ToStringOutput(),
+	}, opts...); err != nil {
+		return fmt.Errorf("locking PostgreSQL Flexible Server: %w", err)
+	}
+	return nil
+}
+
 // CreatePostgresFlexible creates an Azure Database for PostgreSQL Flexible Server.
 func CreatePostgresFlexible(
 	ctx *pulumi.Context,
@@ -199,17 +216,8 @@ func CreatePostgresFlexible(
 	// server: changing the parent would alter their URNs and replace live resources.
 	serverChildOpts := []pulumi.ResourceOption{opt}
 
-	// Enforce the recipe's deletion-protection opinion. Pulumi deletes the lock before the
-	// server (it depends on it), so `down` still works.
-	if DeletionProtection.Get(ctx) {
-		if _, err := authorization.NewManagementLockByScope(ctx, sanitized+"-lock", &authorization.ManagementLockByScopeArgs{
-			Level:    pulumi.String("CanNotDelete"),
-			Notes:    pulumi.String("Defang deletion-protection"),
-			LockName: pulumi.String("defang-deletion-protection"),
-			Scope:    server.ID().ToStringOutput(),
-		}, serverChildOpts...); err != nil {
-			return nil, fmt.Errorf("locking PostgreSQL Flexible Server: %w", err)
-		}
+	if err := lockPostgresServer(ctx, sanitized, server, serverChildOpts...); err != nil {
+		return nil, err
 	}
 
 	// Allowlist extensions. Azure Postgres Flexible Server blocks CREATE EXTENSION
