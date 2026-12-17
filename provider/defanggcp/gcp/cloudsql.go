@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/DefangLabs/pulumi-defang/provider/common"
 	"github.com/DefangLabs/pulumi-defang/provider/compose"
 	"github.com/pulumi/pulumi-gcp/sdk/v9/go/gcp/sql"
 	"github.com/pulumi/pulumi/sdk/v3/go/pulumi"
@@ -75,24 +76,15 @@ func cloudSQLTier(cpus float64, memMiB int) string {
 	return fmt.Sprintf("db-custom-%d-%d", cpu, mem)
 }
 
-// sqlBackupRetention returns the number of daily backups to keep, 0 meaning the recipe has no
-// opinion on backups. The deprecated backup-enabled flag maps to the previous fixed 30.
-func sqlBackupRetention(ctx *pulumi.Context) int {
-	if days := BackupRetentionDays.Get(ctx); days > 0 {
-		return days
-	}
-	if BackupEnabled.Get(ctx) {
-		return 30
-	}
-	return 0
-}
-
-// sqlBackupConfig returns the backup configuration from recipe settings, or nil if the recipe
-// has no opinion on backups.
+// sqlBackupConfig returns the backup configuration the recipe asks for. A retention of 0 means
+// backups are explicitly off. nil means the recipe has no opinion (see sqlProtectionOpts).
 func sqlBackupConfig(ctx *pulumi.Context) *sql.DatabaseInstanceSettingsBackupConfigurationArgs {
-	days := sqlBackupRetention(ctx)
-	if days == 0 {
+	if !BackupRetentionDays.IsSet(ctx) {
 		return nil
+	}
+	days := BackupRetentionDays.Get(ctx)
+	if days == 0 {
+		return &sql.DatabaseInstanceSettingsBackupConfigurationArgs{Enabled: pulumi.Bool(false)}
 	}
 	return &sql.DatabaseInstanceSettingsBackupConfigurationArgs{
 		Enabled:                    pulumi.Bool(true),
@@ -106,17 +98,33 @@ func sqlBackupConfig(ctx *pulumi.Context) *sql.DatabaseInstanceSettingsBackupCon
 }
 
 // applySQLProtection enforces the recipe's deletion-protection opinion on the instance: the
-// API-level protection, keeping backups after deletion, and a final backup.
+// API-level protection, keeping backups after deletion, and a final backup. Nothing is set when
+// the recipe has no opinion (see sqlProtectionOpts).
 func applySQLProtection(ctx *pulumi.Context, settings *sql.DatabaseInstanceSettingsArgs) {
-	if !DeletionProtection.Get(ctx) {
+	if !DeletionProtection.IsSet(ctx) {
 		return
 	}
-	settings.DeletionProtectionEnabled = pulumi.Bool(true)
-	settings.RetainBackupsOnDelete = pulumi.Bool(true)
+	on := DeletionProtection.Get(ctx)
+	settings.DeletionProtectionEnabled = pulumi.Bool(on)
+	settings.RetainBackupsOnDelete = pulumi.Bool(on)
 	settings.FinalBackupConfig = &sql.DatabaseInstanceSettingsFinalBackupConfigArgs{
-		Enabled:       pulumi.Bool(true),
+		Enabled:       pulumi.Bool(on),
 		RetentionDays: pulumi.Int(30),
 	}
+}
+
+// sqlProtectionOpts leaves settings alone that the recipe has no opinion on, so that ones a user
+// enabled by hand in the Cloud SQL console are not switched off by the next update, which PUTs the
+// saved values back (defang-global#271). Settings the recipe does have an opinion on are enforced.
+func sqlProtectionOpts(ctx *pulumi.Context) []pulumi.ResourceOption {
+	opts := common.IgnoreUnlessSet(ctx, []string{"settings.backupConfiguration"}, BackupRetentionDays)
+	opts = append(opts, common.IgnoreUnlessSet(ctx,
+		[]string{"settings.backupConfiguration.pointInTimeRecoveryEnabled"}, PointInTimeRecovery)...)
+	return append(opts, common.IgnoreUnlessSet(ctx, []string{
+		"settings.retainBackupsOnDelete",
+		"settings.deletionProtectionEnabled",
+		"settings.finalBackupConfig",
+	}, DeletionProtection)...)
 }
 
 // sqlSettings builds the instance settings, enforcing the recipe's backup and protection opinions.
@@ -145,27 +153,6 @@ func sqlSettings(
 	}
 	applySQLProtection(ctx, settings)
 	return settings
-}
-
-// sqlProtectionOpts leaves settings alone that the recipe has no opinion on, so that ones a user
-// enabled by hand in the Cloud SQL console are not switched off by the next update, which PUTs the
-// saved values back (defang-global#271). Settings the recipe does have an opinion on are enforced.
-func sqlProtectionOpts(ctx *pulumi.Context) []pulumi.ResourceOption {
-	var ignored []string
-	if sqlBackupRetention(ctx) == 0 {
-		ignored = append(ignored, "settings.backupConfiguration")
-	}
-	if !DeletionProtection.Get(ctx) {
-		ignored = append(ignored,
-			"settings.retainBackupsOnDelete",
-			"settings.deletionProtectionEnabled",
-			"settings.finalBackupConfig",
-		)
-	}
-	if len(ignored) == 0 {
-		return nil
-	}
-	return []pulumi.ResourceOption{pulumi.IgnoreChanges(ignored)}
 }
 
 // CreateCloudSQL creates a managed Cloud SQL Postgres instance.

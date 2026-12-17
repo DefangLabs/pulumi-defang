@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/DefangLabs/pulumi-defang/provider/common"
 	"github.com/DefangLabs/pulumi-defang/provider/compose"
 	"github.com/pulumi/pulumi-azure-native-sdk/authorization/v3"
 	"github.com/pulumi/pulumi-azure-native-sdk/dbforpostgresql/v3"
@@ -162,6 +163,14 @@ func buildPostgresServerArgs(
 	return serverArgs, nil
 }
 
+// postgresServerOpts leaves backup settings alone when the recipe has no opinion on them, so
+// ones changed by hand in the Azure portal are not reverted on the next update.
+func postgresServerOpts(ctx *pulumi.Context, opt pulumi.ResourceOrInvokeOption) []pulumi.ResourceOption {
+	opts := []pulumi.ResourceOption{opt}
+	opts = append(opts, common.IgnoreUnlessSet(ctx, []string{"backup.backupRetentionDays"}, BackupRetentionDays)...)
+	return append(opts, common.IgnoreUnlessSet(ctx, []string{"backup.geoRedundantBackup"}, GeoRedundantBackup)...)
+}
+
 // lockPostgresServer enforces the recipe's deletion-protection opinion. Pulumi deletes the lock
 // before the server (it depends on it), so `down` still works.
 func lockPostgresServer(ctx *pulumi.Context, name string, server *dbforpostgresql.Server, opts ...pulumi.ResourceOption) error {
@@ -207,7 +216,7 @@ func CreatePostgresFlexible(
 		return nil, err
 	}
 
-	server, err := dbforpostgresql.NewServer(ctx, sanitized, serverArgs, opt)
+	server, err := dbforpostgresql.NewServer(ctx, sanitized, serverArgs, postgresServerOpts(ctx, opt)...)
 	if err != nil {
 		return nil, fmt.Errorf("creating PostgreSQL Flexible Server: %w", err)
 	}

@@ -290,6 +290,11 @@ func CreateRDS(
 	// preserve the existing instance and leave migration to the operator.
 	rdsOpts := []pulumi.ResourceOption{opt, pulumi.IgnoreChanges([]string{"storageEncrypted"}),
 		legacyAlias(legacyRdsInstanceName(ctx, serviceName))}
+	// Leave backup and deletion-protection settings alone when the recipe has no opinion on them.
+	rdsOpts = append(rdsOpts, common.IgnoreUnlessSet(ctx,
+		[]string{"backupRetentionPeriod", "backupWindow"}, BackupRetentionDays, BackupWindow)...)
+	rdsOpts = append(rdsOpts, common.IgnoreUnlessSet(ctx,
+		[]string{"deletionProtection"}, DeletionProtection)...)
 	if len(deps) > 0 {
 		rdsOpts = append(rdsOpts, pulumi.DependsOn(deps))
 	}

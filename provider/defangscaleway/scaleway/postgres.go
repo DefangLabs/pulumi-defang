@@ -278,6 +278,9 @@ func CreatePostgres(
 		}
 	}
 
+	// Leave backup settings alone when the recipe has no opinion on them.
+	opts = append(opts, common.IgnoreUnlessSet(ctx,
+		[]string{"disableBackup", "backupScheduleFrequency", "backupScheduleRetention"}, BackupRetentionDays)...)
 	instance, err := databases.NewInstance(ctx, serviceName, args, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("creating Scaleway PostgreSQL instance: %w", err)
