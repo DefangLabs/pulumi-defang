@@ -143,6 +143,18 @@ func CreateCloudSQL(
 		privateNetwork = infra.VpcId.ApplyT(func(v string) *string { return &v }).(pulumi.StringPtrOutput)
 	}
 
+	// When the recipe does not manage backups, leave settings a user enabled by
+	// hand in the Cloud SQL console alone. Otherwise the per-deploy update PUTs the
+	// old saved values back and switches them off (defang-global#271).
+	if !BackupEnabled.Get(ctx) {
+		instanceOpts = append(instanceOpts, pulumi.IgnoreChanges([]string{
+			"settings.backupConfiguration",
+			"settings.retainBackupsOnDelete",
+			"settings.deletionProtectionEnabled",
+			"settings.finalBackupConfig",
+		}))
+	}
+
 	instance, err := sql.NewDatabaseInstance(ctx, serviceName, &sql.DatabaseInstanceArgs{
 		DatabaseVersion: databaseVersion,
 		Region:          regionInput,
