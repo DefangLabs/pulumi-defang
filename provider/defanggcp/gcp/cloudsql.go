@@ -95,15 +95,17 @@ func sqlBackupConfig(ctx *pulumi.Context) *sql.DatabaseInstanceSettingsBackupCon
 // alone when the recipe does not manage backups. Otherwise the per-deploy update PUTs
 // the old saved values back and switches them off (defang-global#271).
 func sqlProtectionOpts(ctx *pulumi.Context) []pulumi.ResourceOption {
-	if BackupEnabled.Get(ctx) {
-		return nil
+	// The retained-backups count is user-tunable in the console, so never revert it.
+	ignored := []string{"settings.backupConfiguration.backupRetentionSettings.retainedBackups"}
+	if !BackupEnabled.Get(ctx) {
+		ignored = append(ignored,
+			"settings.backupConfiguration",
+			"settings.retainBackupsOnDelete",
+			"settings.deletionProtectionEnabled",
+			"settings.finalBackupConfig",
+		)
 	}
-	return []pulumi.ResourceOption{pulumi.IgnoreChanges([]string{
-		"settings.backupConfiguration",
-		"settings.retainBackupsOnDelete",
-		"settings.deletionProtectionEnabled",
-		"settings.finalBackupConfig",
-	})}
+	return []pulumi.ResourceOption{pulumi.IgnoreChanges(ignored)}
 }
 
 // CreateCloudSQL creates a managed Cloud SQL Postgres instance.
