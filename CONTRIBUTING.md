@@ -2,13 +2,13 @@
 
 ## What this is
 
-Pulumi providers that deploy Docker Compose applications to AWS, GCP, and Azure. The repo produces three separate provider binaries (`pulumi-resource-defang-aws`, `pulumi-resource-defang-gcp`, `pulumi-resource-defang-azure`) and generates SDKs for Go, Node.js, Python, and .NET from each provider's schema.
+Pulumi providers that deploy Docker Compose applications to AWS, GCP, Azure, and Scaleway. The repo produces four separate provider binaries (`pulumi-resource-defang-aws`, `pulumi-resource-defang-gcp`, `pulumi-resource-defang-azure`, `pulumi-resource-defang-scaleway`) and generates SDKs for Go, Node.js, Python, and .NET from each provider's schema.
 
 ## Reporting bugs
 
 File issues at [github.com/DefangLabs/pulumi-defang/issues](https://github.com/DefangLabs/pulumi-defang/issues). A good report includes:
 
-- Which provider (`defang-aws`, `defang-gcp`, or `defang-azure`) and its version.
+- Which provider (`defang-aws`, `defang-gcp`, `defang-azure`, or `defang-scaleway`) and its version.
 - Pulumi CLI version (`pulumi version`) and language SDK (TypeScript/Python/Go/.NET) with version.
 - A minimal Pulumi program or `compose.yaml` snippet that reproduces the issue (redact secrets).
 - The full error output, including any `pulumi up --logtostderr -v=9` log if the failure is during a deployment.
