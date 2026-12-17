@@ -91,6 +91,21 @@ func sqlBackupConfig(ctx *pulumi.Context) *sql.DatabaseInstanceSettingsBackupCon
 	}
 }
 
+// sqlProtectionOpts leaves settings a user enabled by hand in the Cloud SQL console
+// alone when the recipe does not manage backups. Otherwise the per-deploy update PUTs
+// the old saved values back and switches them off (defang-global#271).
+func sqlProtectionOpts(ctx *pulumi.Context) []pulumi.ResourceOption {
+	if BackupEnabled.Get(ctx) {
+		return nil
+	}
+	return []pulumi.ResourceOption{pulumi.IgnoreChanges([]string{
+		"settings.backupConfiguration",
+		"settings.retainBackupsOnDelete",
+		"settings.deletionProtectionEnabled",
+		"settings.finalBackupConfig",
+	})}
+}
+
 // CreateCloudSQL creates a managed Cloud SQL Postgres instance.
 func CreateCloudSQL(
 	ctx *pulumi.Context,
@@ -143,17 +158,7 @@ func CreateCloudSQL(
 		privateNetwork = infra.VpcId.ApplyT(func(v string) *string { return &v }).(pulumi.StringPtrOutput)
 	}
 
-	// When the recipe does not manage backups, leave settings a user enabled by
-	// hand in the Cloud SQL console alone. Otherwise the per-deploy update PUTs the
-	// old saved values back and switches them off (defang-global#271).
-	if !BackupEnabled.Get(ctx) {
-		instanceOpts = append(instanceOpts, pulumi.IgnoreChanges([]string{
-			"settings.backupConfiguration",
-			"settings.retainBackupsOnDelete",
-			"settings.deletionProtectionEnabled",
-			"settings.finalBackupConfig",
-		}))
-	}
+	instanceOpts = append(instanceOpts, sqlProtectionOpts(ctx)...)
 
 	instance, err := sql.NewDatabaseInstance(ctx, serviceName, &sql.DatabaseInstanceArgs{
 		DatabaseVersion: databaseVersion,
