@@ -7,8 +7,8 @@ var recipe = common.NewRecipe("defang-azure")
 
 var (
 	BackupRetentionDays = recipe.Int("backup-retention-days", 7)
-	// Azure declares no deletion-protection key: nothing in the Azure provider
-	// consumes it yet. Add recipe.Bool("deletion-protection", false) here when it does.
+	// DeletionProtection puts a CanNotDelete management lock on the managed Postgres server.
+	DeletionProtection = recipe.Bool("deletion-protection", false)
 	GeoRedundantBackup = recipe.Bool("geo-redundant-backup", false)
 	HighAvailability   = recipe.Bool("high-availability", false)
 	// LLMDeploymentCapacity is the SKU capacity given to an Azure AI model

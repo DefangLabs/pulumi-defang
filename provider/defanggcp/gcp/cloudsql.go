@@ -75,35 +75,95 @@ func cloudSQLTier(cpus float64, memMiB int) string {
 	return fmt.Sprintf("db-custom-%d-%d", cpu, mem)
 }
 
-// sqlBackupConfig returns the backup configuration from recipe settings, or nil if backups are disabled.
+// sqlBackupRetention returns the number of daily backups to keep, 0 meaning the recipe has no
+// opinion on backups. The deprecated backup-enabled flag maps to the previous fixed 30.
+func sqlBackupRetention(ctx *pulumi.Context) int {
+	if days := BackupRetentionDays.Get(ctx); days > 0 {
+		return days
+	}
+	if BackupEnabled.Get(ctx) {
+		return 30
+	}
+	return 0
+}
+
+// sqlBackupConfig returns the backup configuration from recipe settings, or nil if the recipe
+// has no opinion on backups.
 func sqlBackupConfig(ctx *pulumi.Context) *sql.DatabaseInstanceSettingsBackupConfigurationArgs {
-	if !BackupEnabled.Get(ctx) {
+	days := sqlBackupRetention(ctx)
+	if days == 0 {
 		return nil
 	}
 	return &sql.DatabaseInstanceSettingsBackupConfigurationArgs{
 		Enabled:                    pulumi.Bool(true),
 		PointInTimeRecoveryEnabled: pulumi.Bool(PointInTimeRecovery.Get(ctx)),
 		BackupRetentionSettings: &sql.DatabaseInstanceSettingsBackupConfigurationBackupRetentionSettingsArgs{
-			RetainedBackups: pulumi.Int(30),
+			RetainedBackups: pulumi.Int(days),
 		},
 		StartTime:                   pulumi.String("04:00"),
 		TransactionLogRetentionDays: pulumi.Int(7),
 	}
 }
 
-// sqlProtectionOpts leaves settings a user enabled by hand in the Cloud SQL console
-// alone when the recipe does not manage backups. Otherwise the per-deploy update PUTs
-// the old saved values back and switches them off (defang-global#271).
+// applySQLProtection enforces the recipe's deletion-protection opinion on the instance: the
+// API-level protection, keeping backups after deletion, and a final backup.
+func applySQLProtection(ctx *pulumi.Context, settings *sql.DatabaseInstanceSettingsArgs) {
+	if !DeletionProtection.Get(ctx) {
+		return
+	}
+	settings.DeletionProtectionEnabled = pulumi.Bool(true)
+	settings.RetainBackupsOnDelete = pulumi.Bool(true)
+	settings.FinalBackupConfig = &sql.DatabaseInstanceSettingsFinalBackupConfigArgs{
+		Enabled:       pulumi.Bool(true),
+		RetentionDays: pulumi.Int(30),
+	}
+}
+
+// sqlSettings builds the instance settings, enforcing the recipe's backup and protection opinions.
+func sqlSettings(
+	ctx *pulumi.Context,
+	svc compose.ServiceConfig,
+	infra *SharedInfra,
+	tier string,
+	backupConf *sql.DatabaseInstanceSettingsBackupConfigurationArgs,
+) *sql.DatabaseInstanceSettingsArgs {
+	_, onlyPrivateIP := svc.Networks["private"]
+	var privateNetwork pulumi.StringPtrInput
+	if infra != nil && infra.ServiceConnection != nil {
+		privateNetwork = infra.VpcId.ApplyT(func(v string) *string { return &v }).(pulumi.StringPtrOutput)
+	}
+	settings := &sql.DatabaseInstanceSettingsArgs{
+		Tier:                pulumi.String(tier),
+		Edition:             pulumi.String("ENTERPRISE"),
+		AvailabilityType:    pulumi.String(AvailabilityType.Get(ctx)),
+		BackupConfiguration: backupConf,
+		IpConfiguration: &sql.DatabaseInstanceSettingsIpConfigurationArgs{
+			Ipv4Enabled:    pulumi.Bool(!onlyPrivateIP),
+			PrivateNetwork: privateNetwork,
+			SslMode:        pulumi.StringPtr(SslMode.Get(ctx)),
+		},
+	}
+	applySQLProtection(ctx, settings)
+	return settings
+}
+
+// sqlProtectionOpts leaves settings alone that the recipe has no opinion on, so that ones a user
+// enabled by hand in the Cloud SQL console are not switched off by the next update, which PUTs the
+// saved values back (defang-global#271). Settings the recipe does have an opinion on are enforced.
 func sqlProtectionOpts(ctx *pulumi.Context) []pulumi.ResourceOption {
-	// The retained-backups count is user-tunable in the console, so never revert it.
-	ignored := []string{"settings.backupConfiguration.backupRetentionSettings.retainedBackups"}
-	if !BackupEnabled.Get(ctx) {
+	var ignored []string
+	if sqlBackupRetention(ctx) == 0 {
+		ignored = append(ignored, "settings.backupConfiguration")
+	}
+	if !DeletionProtection.Get(ctx) {
 		ignored = append(ignored,
-			"settings.backupConfiguration",
 			"settings.retainBackupsOnDelete",
 			"settings.deletionProtectionEnabled",
 			"settings.finalBackupConfig",
 		)
+	}
+	if len(ignored) == 0 {
+		return nil
 	}
 	return []pulumi.ResourceOption{pulumi.IgnoreChanges(ignored)}
 }
@@ -154,28 +214,14 @@ func CreateCloudSQL(
 		regionInput = pulumi.StringPtr(infra.Region)
 	}
 
-	_, onlyPrivateIP := svc.Networks["private"]
-	var privateNetwork pulumi.StringPtrInput
-	if infra != nil && infra.ServiceConnection != nil {
-		privateNetwork = infra.VpcId.ApplyT(func(v string) *string { return &v }).(pulumi.StringPtrOutput)
-	}
-
 	instanceOpts = append(instanceOpts, sqlProtectionOpts(ctx)...)
 
+	settings := sqlSettings(ctx, svc, infra, tier, backupConf)
+
 	instance, err := sql.NewDatabaseInstance(ctx, serviceName, &sql.DatabaseInstanceArgs{
-		DatabaseVersion: databaseVersion,
-		Region:          regionInput,
-		Settings: &sql.DatabaseInstanceSettingsArgs{
-			Tier:                pulumi.String(tier),
-			Edition:             pulumi.String("ENTERPRISE"),
-			AvailabilityType:    pulumi.String(AvailabilityType.Get(ctx)),
-			BackupConfiguration: backupConf,
-			IpConfiguration: &sql.DatabaseInstanceSettingsIpConfigurationArgs{
-				Ipv4Enabled:    pulumi.Bool(!onlyPrivateIP),
-				PrivateNetwork: privateNetwork,
-				SslMode:        pulumi.StringPtr(SslMode.Get(ctx)),
-			},
-		},
+		DatabaseVersion:    databaseVersion,
+		Region:             regionInput,
+		Settings:           settings,
 		DeletionProtection: pulumi.Bool(DeletionProtection.Get(ctx)),
 	}, instanceOpts...)
 	if err != nil {

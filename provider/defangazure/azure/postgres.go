@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/DefangLabs/pulumi-defang/provider/compose"
+	"github.com/pulumi/pulumi-azure-native-sdk/authorization/v3"
 	"github.com/pulumi/pulumi-azure-native-sdk/dbforpostgresql/v3"
 	"github.com/pulumi/pulumi-random/sdk/v4/go/random"
 	"github.com/pulumi/pulumi/sdk/v3/go/pulumi"
@@ -197,6 +198,19 @@ func CreatePostgresFlexible(
 	// Children are deliberately parented to the component (via opt), not to the
 	// server: changing the parent would alter their URNs and replace live resources.
 	serverChildOpts := []pulumi.ResourceOption{opt}
+
+	// Enforce the recipe's deletion-protection opinion. Pulumi deletes the lock before the
+	// server (it depends on it), so `down` still works.
+	if DeletionProtection.Get(ctx) {
+		if _, err := authorization.NewManagementLockByScope(ctx, sanitized+"-lock", &authorization.ManagementLockByScopeArgs{
+			Level:    pulumi.String("CanNotDelete"),
+			Notes:    pulumi.String("Defang deletion-protection"),
+			LockName: pulumi.String("defang-deletion-protection"),
+			Scope:    server.ID().ToStringOutput(),
+		}, serverChildOpts...); err != nil {
+			return nil, fmt.Errorf("locking PostgreSQL Flexible Server: %w", err)
+		}
+	}
 
 	// Allowlist extensions. Azure Postgres Flexible Server blocks CREATE EXTENSION
 	// unless the extension is listed in the azure.extensions server parameter first.
