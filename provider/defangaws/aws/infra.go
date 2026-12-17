@@ -21,6 +21,7 @@ func CreateProjectInfra(
 	ctx *pulumi.Context,
 	projectName string,
 	awsConfig *AWSConfig,
+	networks compose.Networks,
 	services compose.Services,
 	opt pulumi.ResourceOrInvokeOption,
 ) (*SharedInfra, error) {
@@ -29,7 +30,7 @@ func CreateProjectInfra(
 		return nil, fmt.Errorf("getting AWS region: %w", err)
 	}
 
-	net, err := ResolveNetworking(ctx, projectName, awsConfig, opt)
+	net, err := ResolveNetworking(ctx, projectName, awsConfig, networks, services, opt)
 	if err != nil {
 		return nil, fmt.Errorf("resolving networking: %w", err)
 	}
