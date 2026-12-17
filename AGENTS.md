@@ -231,6 +231,20 @@ and that the SDKs are published (npm `@defang-io/pulumi-defang-<cloud>`, PyPI
 "Publish Package Metadata defang-<cloud>@vX.Y.Z" PRs on each release.
 Check `https://www.pulumi.com/registry/packages/defang-<cloud>/` returns 200.
 
+Also update the **deprecated `defang` placeholder** in `pulumi/registry`, which
+lists the per-cloud packages and must name every one (Scaleway was missed
+there too). Hand-edit both files in the same PR, adding a bullet for the new
+cloud and fixing the count word ("three" → "four", etc.), `meta_desc`, and
+`deprecation_reason`:
+
+- `themes/default/content/registry/packages/defang/_index.md`
+- `themes/default/data/registry/packages/defang.yaml`
+
+Then verify `curl -sL https://www.pulumi.com/registry/packages/defang/` mentions
+`defang-<cloud>`. Other places that enumerate clouds and need the same pass:
+`README.md`, `CONTRIBUTING.md`, `docs/_index.md`,
+`docs/installation-configuration.md`, `Makefile` (`PACKS`) and `.goreleaser.yml`.
+
 ### Pulumi inputs and outputs
 
 - Pulumi input types should use native types or `pulumi.*Input` types, no `pulumi.*Output`!
