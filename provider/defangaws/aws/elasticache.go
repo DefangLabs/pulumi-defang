@@ -353,6 +353,9 @@ func CreateElasticache(
 		"snapshotWindow",
 		"transitEncryptionMode",
 	}))
+	// Leave snapshots alone when the recipe has no opinion on backups.
+	clusterOpts = append(clusterOpts, common.IgnoreUnlessSet(ctx,
+		[]string{"snapshotRetentionLimit"}, BackupRetentionDays)...)
 	if len(deps) > 0 {
 		clusterOpts = append(clusterOpts, pulumi.DependsOn(deps))
 	}

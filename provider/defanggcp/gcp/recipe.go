@@ -8,7 +8,7 @@ var recipe = common.NewRecipe("defang-gcp")
 var (
 	AllowBurstable            = recipe.Bool("allow-burstable", true)
 	AvailabilityType          = recipe.String("availability-type", "ZONAL")
-	BackupEnabled             = recipe.Bool("backup-enabled", false)
+	BackupRetentionDays       = recipe.Int("backup-retention-days", 0)
 	DeletionProtection        = recipe.Bool("deletion-protection", false)
 	Ingress                   = recipe.String("ingress", "INGRESS_TRAFFIC_ALL")
 	LaunchStage               = recipe.String("launch-stage", "")
