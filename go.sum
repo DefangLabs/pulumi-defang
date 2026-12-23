@@ -344,8 +344,8 @@ github.com/pulumi/inflector v0.1.1 h1:dvlxlWtXwOJTUUtcYDvwnl6Mpg33prhK+7mzeF+Sob
 github.com/pulumi/inflector v0.1.1/go.mod h1:HUFCjcPTz96YtTuUlwG3i3EZG4WlniBvR9bd+iJxCUY=
 github.com/pulumi/pulumi-aws/sdk/v7 v7.56.0 h1:MVjvYSyhy9UBhxKWrn4dc/PlRFVKwt3VXCnK8xJpi7Q=
 github.com/pulumi/pulumi-aws/sdk/v7 v7.56.0/go.mod h1:eC8LknfoKsmHq26TqNFu2JLQbyGESESwvxrPPzHWJ+s=
-github.com/pulumi/pulumi-awsx/sdk/v3 v3.14.0 h1:JUv7im3l5NIgAp++3Hz3nm0jN0Q/0uiKFRoH1smWwf8=
-github.com/pulumi/pulumi-awsx/sdk/v3 v3.14.0/go.mod h1:izCGsD172CdFQaCfwNkVp7/+8rp+lTGV+UYQHfgHltg=
+github.com/pulumi/pulumi-awsx/sdk/v3 v3.15.0 h1:IXcqm6gDtGblKi5QZR0UW+Dw6wLRDt3auL0wyDr8D4M=
+github.com/pulumi/pulumi-awsx/sdk/v3 v3.15.0/go.mod h1:izCGsD172CdFQaCfwNkVp7/+8rp+lTGV+UYQHfgHltg=
 github.com/pulumi/pulumi-azure-native-sdk/app/v3 v3.32.0 h1:jmgKd5b5cs0PaCfMk74qB1EgAIe0uyTjDg8yIPUGaSM=
 github.com/pulumi/pulumi-azure-native-sdk/app/v3 v3.32.0/go.mod h1:xjQl+2N36DrbJuBY+UWYrzzZORxxPfkM/qAonAKJ3Co=
 github.com/pulumi/pulumi-azure-native-sdk/authorization/v3 v3.32.0 h1:NAfgQKXe+kQaLcXksXLUasuRd4cgEqlUlFArYjD+Ryg=

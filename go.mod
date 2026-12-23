@@ -26,7 +26,7 @@ require (
 	github.com/blang/semver v3.5.1+incompatible
 	github.com/compose-spec/compose-go/v2 v2.17.0
 	github.com/pulumi/pulumi-aws/sdk/v7 v7.56.0
-	github.com/pulumi/pulumi-awsx/sdk/v3 v3.14.0
+	github.com/pulumi/pulumi-awsx/sdk/v3 v3.15.0
 	github.com/pulumi/pulumi-azure-native-sdk/app/v3 v3.32.0
 	github.com/pulumi/pulumi-azure-native-sdk/authorization/v3 v3.32.0
 	github.com/pulumi/pulumi-azure-native-sdk/cdn/v3 v3.32.0
