@@ -166,7 +166,7 @@ require (
 	github.com/planetscale/vtprotobuf v0.6.1-0.20240319094008-0393e58bdf10 // indirect
 	github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2 // indirect
 	github.com/pulumi/appdash v0.0.0-20231130102222-75f619a67231 // indirect
-	github.com/pulumi/pulumi-awsx/sdk/v3 v3.14.0 // indirect
+	github.com/pulumi/pulumi-awsx/sdk/v3 v3.15.0 // indirect
 	github.com/pulumi/pulumi-azure-native-sdk/cdn/v3 v3.32.2 // indirect
 	github.com/pulumi/pulumi-azure-native-sdk/cognitiveservices/v3 v3.32.2 // indirect
 	github.com/pulumi/pulumi-azure-native-sdk/compute/v3 v3.32.2 // indirect
