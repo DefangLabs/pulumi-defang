@@ -193,7 +193,7 @@ func buildProject(
 	// produced by old and new CLIs create the same AWS resources.
 	services := compose.UDPIngressAsHost(args.Services)
 
-	infra, err := provideraws.CreateProjectInfra(ctx, projectName, awsConfig, services, parentOpt)
+	infra, err := provideraws.CreateProjectInfra(ctx, projectName, awsConfig, args.Networks, services, parentOpt)
 	if err != nil {
 		return nil, fmt.Errorf("creating shared infrastructure: %w", err)
 	}
