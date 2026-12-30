@@ -110,8 +110,8 @@ github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.20 h1:zXQAwhRiycHJYRk70aDVq5+1aAa
 github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.20/go.mod h1:qKCDzTCKRN+i50+Z0TlvmgaQ/VMEWwFVIn/NpkTRB50=
 github.com/aws/aws-sdk-go-v2/service/bedrock v1.75.3 h1:0iQqNUftX+TwQmeC7nIQpPdlSQBbyP0ZunK1WEc2+34=
 github.com/aws/aws-sdk-go-v2/service/bedrock v1.75.3/go.mod h1:7TsTMHPKH46ak+zrfY0RIs1PI1VrZrOujjlRh6zb2oA=
-github.com/aws/aws-sdk-go-v2/service/codebuild v1.79.3 h1:CpUwT5BFw9wtn+vez/3TUl8ZbZXLYADy5p+fvwp57F8=
-github.com/aws/aws-sdk-go-v2/service/codebuild v1.79.3/go.mod h1:NqtOUaoR8KaP9dzZks3uLqR65ovepnpj9wCPba9WNdg=
+github.com/aws/aws-sdk-go-v2/service/codebuild v1.82.2 h1:8DbaDCrQVoMUwwetBy/3l0Ew0uPn6J9puyCa+XFJrGc=
+github.com/aws/aws-sdk-go-v2/service/codebuild v1.82.2/go.mod h1:AofYJFgNMSx5yzmyTMvwrQUQgbN24GokUOIRo1+rhAg=
 github.com/aws/aws-sdk-go-v2/service/ecs v1.106.4 h1:XZ9Y7gqbydgAqUl5ITcvR6RfsOaf5ncJw+Ue4LQ6s9E=
 github.com/aws/aws-sdk-go-v2/service/ecs v1.106.4/go.mod h1:IZy3M8sMOldNMkbSHtSyqImxxMEjsQC7DlYVI4uaC/U=
 github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.32 h1:Uzg9h+4UW+oUPB4Y+TEFJ//1FmPwfIVCYLQT66HA0vE=
