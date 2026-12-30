@@ -57,6 +57,40 @@ func (v stringValue) Get(ctx *pulumi.Context) string {
 	return val
 }
 
+// IsSet reports whether the stack config sets this key, i.e. whether the recipe (deployment
+// mode) has an opinion on it. When it does not, Get returns the affordable baseline for a
+// brand-new resource, but resources must leave the live value alone on update (IgnoreChanges),
+// so settings changed by hand in the cloud console are not reverted.
+func (v boolValue) IsSet(ctx *pulumi.Context) bool { return isSet(ctx, v.namespace, v.key) }
+
+// IsSet reports whether the stack config sets this key. See boolValue.IsSet.
+func (v intValue) IsSet(ctx *pulumi.Context) bool { return isSet(ctx, v.namespace, v.key) }
+
+// IsSet reports whether the stack config sets this key. See boolValue.IsSet.
+func (v stringValue) IsSet(ctx *pulumi.Context) bool { return isSet(ctx, v.namespace, v.key) }
+
+func isSet(ctx *pulumi.Context, namespace, key string) bool {
+	_, err := config.New(ctx, namespace).Try(key)
+	return err == nil
+}
+
+// IgnoreUnlessSet returns IgnoreChanges for the given resource properties when none of the
+// recipe keys are set: the recipe has no opinion, so a live value changed outside Pulumi
+// must not be reverted. When any key is set the properties are enforced, so nil is returned.
+func IgnoreUnlessSet(ctx *pulumi.Context, props []string, keys ...Setting) []pulumi.ResourceOption {
+	for _, k := range keys {
+		if k.IsSet(ctx) {
+			return nil
+		}
+	}
+	return []pulumi.ResourceOption{pulumi.IgnoreChanges(props)}
+}
+
+// Setting is any recipe accessor (Bool, Int or String) that can report whether it is set.
+type Setting interface {
+	IsSet(ctx *pulumi.Context) bool
+}
+
 // Recipe is a namespaced set of config accessors. Construct one per provider.
 type Recipe struct{ namespace string }
 
