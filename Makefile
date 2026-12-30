@@ -73,7 +73,7 @@ test_unit: ## Unit tests only
 
 .PHONY: test_cd
 test_cd: go_sdk
-	cd cd && $(GO_TEST) -race | sed -e 's/\(--- FAIL.*\)/[0;31m\1[0m/g'
+	cd cd && $(GO_TEST) -race ./... | sed -e 's/\(--- FAIL.*\)/[0;31m\1[0m/g'
 
 .PHONY: integ
 integ: ## Run CD integration tests
