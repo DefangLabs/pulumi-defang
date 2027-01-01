@@ -16,13 +16,13 @@ runs:
       uses: ./.github/actions/setup-go
 
     - name: Install Pulumi CLI
-      uses: pulumi/actions@96c7761824268174e0d2a4e8c7d75671eebd24a7 # v7
+      uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551 # v7
       with:
         pulumi-version-file: .pulumi.version
 
     - if: ${{ inputs.language == 'nodejs' }}
       name: Setup Node
-      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
       with:
         # Node 24 ships with npm 11, which supports OIDC Trusted Publishers natively.
         # We upgraded from Node 22 because the Node 22.22.2 tool cache on the ubuntu-24.04
