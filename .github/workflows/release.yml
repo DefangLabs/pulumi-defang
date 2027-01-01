@@ -170,7 +170,7 @@ jobs:
           persist-credentials: false
 
       - name: Install Pulumi CLI
-        uses: pulumi/actions@96c7761824268174e0d2a4e8c7d75671eebd24a7 # v7.1.0
+        uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551 # v7.2.0
         with:
           pulumi-version-file: .pulumi-pin/.pulumi.version
 
@@ -242,20 +242,20 @@ jobs:
 
       - name: Configure AWS credentials
         if: matrix.clouds == 'aws' || matrix.clouds == 'all'
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: us-east-1 # ECR Public is always us-east-1
 
       - name: Log in to Amazon ECR Public
         if: matrix.clouds == 'aws' || matrix.clouds == 'all'
-        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2
         with:
           registry-type: public
 
       - name: Log in to Azure
         if: matrix.clouds == 'azure' || matrix.clouds == 'all'
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -267,7 +267,7 @@ jobs:
 
       - name: Authenticate to Google Cloud
         if: matrix.clouds == 'gcp' || matrix.clouds == 'all'
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
 
